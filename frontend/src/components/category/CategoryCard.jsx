@@ -1,0 +1,75 @@
+import { useState } from 'react';
+import { Check, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { message } from '../../services/api';
+import { icons } from '../../utils/notebook';
+import { Button, ConfirmDialog } from '../common/ui';
+import CategoryForm from './CategoryForm';
+import TaskForm from '../task/TaskForm';
+import TaskList from '../task/TaskList';
+
+export default function CategoryCard({ category, allTasks, visibleTasks, history, canDrag, actions, dragHandle }) {
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const [sorting, setSorting] = useState(false);
+  const [localOrder, setLocalOrder] = useState(null);
+  const completed = allTasks.filter(task => task.status === 'completed').length;
+  const remaining = allTasks.length - completed;
+  const complete = allTasks.length > 0 && remaining === 0;
+  const shownTasks = localOrder && canDrag && localOrder.length === visibleTasks.length
+    ? [...visibleTasks].sort((a, b) => localOrder.indexOf(a._id) - localOrder.indexOf(b._id)) : visibleTasks;
+  async function toggleArchive() {
+    setMoving(true);
+    try { await actions.archive(category._id, !category.archived); }
+    catch (error) { toast.error(message(error)); }
+    finally { setMoving(false); }
+  }
+  return <section className="category-sheet" style={{ '--category-color': category.color || '#FFB7C5' }} aria-labelledby={'category-' + category._id}>
+    <div className="category-header">
+      <div className="category-title">{dragHandle}<span className="emoji-sticker" aria-hidden="true">{icons[category.icon] || icons.folder}</span><h2 id={'category-' + category._id} title={category.name}>{category.name}</h2></div>
+      {category.archived ? <div className="category-actions">
+        <Button variant="secondary" disabled={moving} onClick={toggleArchive}><RotateCcw size={16}/> Restore</Button>
+        <button className="icon-btn" type="button" aria-label={'Delete ' + category.name} disabled={moving} onClick={() => setConfirm(true)}><Trash2 size={17}/></button>
+      </div> : !history && <div className="category-actions">
+        <button className="icon-btn" aria-label={'Edit ' + category.name} onClick={() => setEditing(true)}><Pencil size={17}/></button>
+        <button className="icon-btn" aria-label={'Delete ' + category.name} onClick={() => setConfirm(true)}><Trash2 size={17}/></button>
+      </div>}
+    </div>
+    <div className="category-body">
+      {category.description && <p className="category-description">{category.description}</p>}
+      {category.showProgress !== false
+        ? <div className="category-progress"><progress value={completed} max={allTasks.length || 1} aria-label={category.name + ' completion'}/><span>{completed}/{allTasks.length} done</span></div>
+        : <p className="category-progress" aria-live="polite">{remaining} {remaining === 1 ? 'task' : 'tasks'} left</p>}
+      {visibleTasks.length ? <TaskList tasks={shownTasks} archived={category.archived} canDrag={canDrag && !category.archived && visibleTasks.length > 1} sorting={sorting}
+        onChange={actions.updateTask} onDelete={actions.deleteTask} onNoteCountChange={actions.changeNoteCount}
+        onRestore={async id => {
+          if (category.archived) await actions.archive(category._id, false);
+          await actions.updateTask(id, { status: 'todo' });
+        }} onOrder={async (ids, movedTask, neighbor) => {
+          if (sorting) return;
+          setSorting(true);
+          setLocalOrder(ids);
+          const reordered = new Set(ids);
+          let next = 0;
+          const taskOrder = allTasks.map(task => reordered.has(task._id) ? ids[next++] : task._id);
+          try {
+            await actions.order(category._id, taskOrder);
+            if (movedTask.priority !== neighbor.priority) {
+              await actions.updateTask(movedTask._id, { priority: neighbor.priority });
+            }
+          }
+          catch (error) { toast.error(message(error)); }
+          finally { setLocalOrder(null); setSorting(false); }
+        }}/> : <p className="category-empty">{allTasks.length ? (complete ? 'All tasks are complete.' : 'No tasks match this view.') : 'No tasks yet.'}</p>}
+      {!history && !category.archived && !adding && <button className="text-button add-task" onClick={() => setAdding(true)}><Plus size={18}/> Add task</button>}
+      {adding && <TaskForm onClose={() => setAdding(false)} onSave={fields => actions.addTask(category._id, fields)}/>}
+      {!history && complete && !category.archived && <div className="celebration" role="status">
+        <p>🎉 Yay! You finished everything!</p><Button variant="secondary" disabled={moving || sorting} onClick={toggleArchive}><Check size={20}/> Put away category</Button>
+      </div>}
+    </div>
+    {editing && <CategoryForm category={category} onClose={() => setEditing(false)} onSave={fields => actions.saveCategory(category._id, fields)}/>}
+    {confirm && <ConfirmDialog title={'Delete ' + category.name + '?'} description={remaining > 0 ? 'Finish or remove the pending tasks before deleting this category.' : complete ? 'This permanently deletes the category, its completed tasks, and their notes.' : 'This removes the empty category from your notebook.'} onClose={() => setConfirm(false)} onConfirm={() => actions.deleteCategory(category._id)}/>}
+  </section>;
+}

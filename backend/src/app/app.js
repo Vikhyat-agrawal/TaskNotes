@@ -1,0 +1,29 @@
+import express from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import cookieParser from 'cookie-parser';
+import morgan from 'morgan';
+import { config } from '../config/env.js';
+import { ApiError } from '../utils/http.js';
+import { handleError, notFound } from '../middleware/http.js';
+import auth from '../routers/auth.router.js';
+import work from '../routers/work.router.js';
+const app = express();
+app.disable('x-powered-by');
+app.use(helmet());
+app.use(cors({ origin: config.client, credentials: true }));
+app.use(express.json({ limit: '256kb' }));
+app.use(cookieParser());
+if (process.env.NODE_ENV !== 'test') {
+  app.use(morgan((tokens, req, res) => [req.method, req.path, tokens.status(req, res), tokens['response-time'](req, res) + 'ms'].join(' ')));
+}
+app.use('/api/v1', (req, _res, next) => {
+  const origin = req.get('origin');
+  if (origin && !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && origin !== config.client) throw new ApiError(403, 'Origin is not allowed.');
+  next();
+});
+app.get('/api/v1/health', (_req, res) => res.json({ status: 'ok' }));
+app.use('/api/v1/auth', auth, notFound);
+app.use('/api/v1', work);
+app.use(notFound, handleError);
+export default app;

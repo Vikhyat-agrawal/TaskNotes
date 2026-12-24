@@ -1,0 +1,14 @@
+import { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
+import * as controller from '../controllers/auth.controller.js';
+import * as schema from '../validation/schemas.js';
+import { validate } from '../middleware/http.js';
+import { authenticate } from '../services/auth.service.js';
+const router = Router();
+const throttle = rateLimit({ windowMs: 15 * 60000, limit: 25, standardHeaders: 'draft-8', legacyHeaders: false, message: { message: 'Too many attempts. Try again later.' } });
+router.post('/signup', throttle, validate(schema.signup), controller.signup);
+router.post('/login', throttle, validate(schema.login), controller.login);
+router.post('/refresh', controller.refresh);
+router.post('/logout', controller.logout);
+router.get('/me', authenticate, controller.me);
+export default router;
