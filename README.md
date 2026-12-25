@@ -29,7 +29,14 @@ npm.cmd test
 npm.cmd run build
 ```
 
-## Production
+## Deploy to Vercel
+
+1. Push the repository to your Git provider and import it into Vercel. Use the **repository root** as the Root Directory. The included configuration uses the Vite preset, builds the npm workspace, and serves `frontend/dist`.
+2. In **Settings → Environment Variables**, add `MONGODB_URI` for a hosted MongoDB database and `JWT_SECRET` with at least 32 bytes. Configure Production and Preview separately if you deploy both. Ensure your database accepts connections from the Vercel deployment.
+3. Deploy or redeploy. The frontend and API share a domain. Leave `VITE_API_URL` unset so the browser calls `/api/v1` on that domain. Set `CLIENT_URL` only if you also need to allow a specific separate frontend origin.
+4. Open `/api/v1/health` on the deployment to verify the function and database connection. Then open `/signup` and verify signup, task creation, and a page refresh.
+
+## Self-hosted production
 
 Serve `frontend/dist` with an SPA fallback, and route `/api/v1` to the backend before that fallback. Start the backend with `npm run start -w backend`. Set `NODE_ENV=production` and set `CLIENT_URL` to the deployed frontend origin. Serve over HTTPS and keep the frontend and API on the same site for refresh cookies.
 

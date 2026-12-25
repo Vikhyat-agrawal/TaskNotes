@@ -11,7 +11,14 @@ import work from '../routers/work.router.js';
 const app = express();
 app.disable('x-powered-by');
 app.use(helmet());
-app.use(cors({ origin: config.client, credentials: true }));
+if (config.vercel) app.set('trust proxy', 1);
+function allowedOrigin(req, origin) {
+  return origin === config.client || (config.vercel && origin === 'https://' + req.get('host'));
+}
+app.use(cors((req, callback) => {
+  const origin = req.get('origin');
+  callback(null, { origin: Boolean(origin && allowedOrigin(req, origin)), credentials: true });
+}));
 app.use(express.json({ limit: '256kb' }));
 app.use(cookieParser());
 if (process.env.NODE_ENV !== 'test') {
@@ -19,7 +26,7 @@ if (process.env.NODE_ENV !== 'test') {
 }
 app.use('/api/v1', (req, _res, next) => {
   const origin = req.get('origin');
-  if (origin && !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && origin !== config.client) throw new ApiError(403, 'Origin is not allowed.');
+  if (origin && !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !allowedOrigin(req, origin)) throw new ApiError(403, 'Origin is not allowed.');
   next();
 });
 app.get('/api/v1/health', (_req, res) => res.json({ status: 'ok' }));
