@@ -32,9 +32,11 @@ export default function Home() {
     setCategoryOrder(categoryIds);
     try {
       await write('patch', '/categories/order', { categoryIds });
+      return true;
     } catch (error) {
       setCategoryOrder(categoryOrder);
       toast.error(message(error));
+      return false;
     } finally {
       setSavingCategoryOrder(false);
     }
@@ -109,7 +111,7 @@ export default function Home() {
         }).filter(item => item.show);
       if (!cards.length) return <Empty text={query || !['all', 'pending'].includes(filter) ? 'Nothing matches this view.' : archived ? 'No completed tasks yet.' : 'Your notebook is empty. Add a category to get started!'}/>;
       const unfiltered = !archived && !query && ['all', 'pending'].includes(filter);
-      return <CategoryGrid cards={cards} enabled={unfiltered && cards.length > 1} saving={savingCategoryOrder} onReorder={reorderCategories}
+      return <CategoryGrid accountId={user.id} cards={cards} enabled={unfiltered} saving={savingCategoryOrder} onReorder={reorderCategories}
         renderCard={({ category, allTasks, visibleTasks }, dragHandle) => <CategoryCard category={category} allTasks={allTasks} visibleTasks={visibleTasks}
           history={archived} canDrag={unfiltered} actions={actions} dragHandle={dragHandle}/>}/>;
     }}</Result>

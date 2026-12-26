@@ -80,13 +80,45 @@ textarea { resize: vertical; }
 .category-stack, .note-list { display: grid; gap: 1rem; }
 .category-stack {
   --category-column-min: 21rem;
+  position: relative;
+  padding-bottom: 2rem;
   grid-auto-columns: var(--category-column-min);
   grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--category-column-min)), 1fr));
   align-items: start;
 }
 .category-grid-item { grid-row: 1; position: relative; min-width: 0; }
-.category-grid-item.dragging { z-index: 2; }
-.category-drag-handle { width: 25px; touch-action: none; cursor: grab; }
+.category-grid-item.dragging { z-index: 3; pointer-events: none; }
+.category-grid-item.dragging .category-sheet {
+  border-radius: 16px;
+  box-shadow: 0 12px 28px #3d354547;
+  opacity: .92;
+}
+.category-grid-item.drop-target { outline: 2px solid #6557e8; outline-offset: 2px; border-radius: 16px; }
+.category-stack:has(.category-insertion-marker) .category-grid-item.drop-target { outline: none; }
+.category-insertion-marker {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  height: 4px;
+  border-radius: 999px;
+  background: #6557e8;
+  box-shadow: 0 0 0 3px #6557e826;
+  transform: translateY(-50%);
+}
+.category-insertion-marker::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: inherit;
+  transform: translateY(-50%);
+}
+.category-drag-handle { width: 29px; touch-action: none; cursor: grab; }
+.category-drag-handle:hover, .category-drag-handle:focus-visible { background: #ffffffaf; }
+.category-grid-item.dragging .category-drag-handle { cursor: grabbing; }
 .category-sheet { container-type: inline-size; min-width: 0; }
 .category-sheet { background: var(--surface); border: 1.5px solid var(--ink); border-radius: 18px; box-shadow: 3px 4px 0 #59415321; }
 .category-header { background: color-mix(in srgb, var(--category-color) 53%, #fff); border-radius: 16px 16px 0 0; border-bottom: 1.5px solid var(--ink); padding: .7rem clamp(.7rem, 3vw, 1.1rem); display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
