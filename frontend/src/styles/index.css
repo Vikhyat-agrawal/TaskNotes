@@ -79,10 +79,12 @@ textarea { resize: vertical; }
 .archive-toggle[aria-pressed="true"] { background: var(--pink); border-style: solid; }
 .category-stack, .note-list { display: grid; gap: 1rem; }
 .category-stack {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+  --category-column-min: 21rem;
+  grid-auto-columns: var(--category-column-min);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--category-column-min)), 1fr));
   align-items: start;
 }
-.category-grid-item { position: relative; min-width: 0; }
+.category-grid-item { grid-row: 1; position: relative; min-width: 0; }
 .category-grid-item.dragging { z-index: 2; }
 .category-drag-handle { width: 25px; touch-action: none; cursor: grab; }
 .category-sheet { container-type: inline-size; min-width: 0; }

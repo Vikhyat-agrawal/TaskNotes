@@ -9,7 +9,7 @@ import TaskForm from '../task/TaskForm';
 import TaskList from '../task/TaskList';
 
 export default function CategoryCard({ category, allTasks, visibleTasks, history, canDrag, actions, dragHandle }) {
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(null);
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [moving, setMoving] = useState(false);
@@ -20,6 +20,9 @@ export default function CategoryCard({ category, allTasks, visibleTasks, history
   const complete = allTasks.length > 0 && remaining === 0;
   const shownTasks = localOrder && canDrag && localOrder.length === visibleTasks.length
     ? [...visibleTasks].sort((a, b) => localOrder.indexOf(a._id) - localOrder.indexOf(b._id)) : visibleTasks;
+  const taskForm = adding && !history && !category.archived
+    ? <TaskForm onClose={() => setAdding(null)} onSave={fields => actions.addTask(category._id, fields)}/>
+    : null;
   async function toggleArchive() {
     setMoving(true);
     try { await actions.archive(category._id, !category.archived); }
@@ -33,11 +36,14 @@ export default function CategoryCard({ category, allTasks, visibleTasks, history
         <Button variant="secondary" disabled={moving} onClick={toggleArchive}><RotateCcw size={16}/> Restore</Button>
         <button className="icon-btn" type="button" aria-label={'Delete ' + category.name} disabled={moving} onClick={() => setConfirm(true)}><Trash2 size={17}/></button>
       </div> : !history && <div className="category-actions">
+        <button className="icon-btn" type="button" title="Add task" aria-label={'Add task to ' + category.name}
+          disabled={Boolean(adding)} onClick={() => setAdding('header')}><Plus size={18}/></button>
         <button className="icon-btn" aria-label={'Edit ' + category.name} onClick={() => setEditing(true)}><Pencil size={17}/></button>
         <button className="icon-btn" aria-label={'Delete ' + category.name} onClick={() => setConfirm(true)}><Trash2 size={17}/></button>
       </div>}
     </div>
     <div className="category-body">
+      {adding === 'header' && taskForm}
       {category.description && <p className="category-description">{category.description}</p>}
       {category.showProgress !== false
         ? <div className="category-progress"><progress value={completed} max={allTasks.length || 1} aria-label={category.name + ' completion'}/><span>{completed}/{allTasks.length} done</span></div>
@@ -63,8 +69,8 @@ export default function CategoryCard({ category, allTasks, visibleTasks, history
           catch (error) { toast.error(message(error)); }
           finally { setLocalOrder(null); setSorting(false); }
         }}/> : <p className="category-empty">{allTasks.length ? (complete ? 'All tasks are complete.' : 'No tasks match this view.') : 'No tasks yet.'}</p>}
-      {!history && !category.archived && !adding && <button className="text-button add-task" onClick={() => setAdding(true)}><Plus size={18}/> Add task</button>}
-      {adding && <TaskForm onClose={() => setAdding(false)} onSave={fields => actions.addTask(category._id, fields)}/>}
+      {!history && !category.archived && !adding && <button className="text-button add-task" type="button" onClick={() => setAdding('footer')}><Plus size={18}/> Add task</button>}
+      {adding === 'footer' && taskForm}
       {!history && complete && !category.archived && <div className="celebration" role="status">
         <p>🎉 Yay! You finished everything!</p><Button variant="secondary" disabled={moving || sorting} onClick={toggleArchive}><Check size={20}/> Put away category</Button>
       </div>}
