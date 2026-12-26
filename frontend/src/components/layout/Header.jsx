@@ -1,11 +1,33 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BookOpen, LogOut, Plus, UserRound } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import { message } from '../../services/api';
 import { Button, Field, Modal } from '../common/ui';
+import ThemeToggle from '../common/ThemeToggle';
 import InstallButton from '../common/InstallButton';
+
+const dateFormat = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+
+function NotebookDateTime() {
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    let timer;
+    function update() {
+      const current = new Date();
+      setNow(current);
+      timer = window.setTimeout(update, 60_000 - current.getTime() % 60_000);
+    }
+
+    update();
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  return <time dateTime={now.toISOString()}>{dateFormat.format(now)} · <span className="heading-time">{timeFormat.format(now)}</span></time>;
+}
 
 function Profile({ onClose }) {
   const { user, update } = useAuth();
@@ -35,6 +57,7 @@ export default function Header({ onAdd, canAdd }) {
       <div className="masthead-inner">
         <a className="brand" href="#notebook"><span className="brand-icon"><BookOpen size={23}/></span>TaskNote<span className="brand-star" aria-hidden="true">✦</span></a>
         <div className="account-bar">
+          <ThemeToggle/>
           <button className="profile-button" type="button" onClick={() => setProfile(true)} aria-label="Your profile">
             {user.avatar ? <img src={user.avatar} alt=""/> : <UserRound size={18}/>}<span title={user.name}>{user.name}</span>
           </button>
@@ -47,7 +70,7 @@ export default function Header({ onAdd, canAdd }) {
     </header>
     <section className="greeting">
       <div>
-        <p className="today-label"><span aria-hidden="true">✦</span> {new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())}</p>
+        <p className="today-label"><span aria-hidden="true">✦</span> <NotebookDateTime/></p>
         <h1 title={user.name}>Hey, {user.name.trim().split(/\s+/)[0]}!</h1>
         <p>Let’s get things done!</p>
       </div>

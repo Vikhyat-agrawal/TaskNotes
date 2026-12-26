@@ -65,7 +65,8 @@ textarea { resize: vertical; }
 .greeting h1 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .greeting p { color: var(--muted); font-size: 1.16rem; }
 .greeting .today-label { color: #795768; font-size: 1rem; font-weight: 700; margin-bottom: .3rem; }
-.today-label span { color: #ad5b84; }
+.heading-time { white-space: nowrap; }
+.today-label > span { color: #ad5b84; }
 .greeting-actions { display: grid; justify-items: end; gap: .65rem; }
 .doodle { display: flex; align-items: center; gap: .35rem; transform: rotate(8deg); color: #a4547a; margin-right: .65rem; }
 .doodle span:nth-child(2) { display: grid; place-items: center; border: 1.5px dashed var(--ink); border-radius: 50%; background: var(--yellow); width: 43px; height: 43px; color: var(--ink); font-size: 2rem; }
@@ -228,6 +229,9 @@ dialog > header { display: flex; align-items: center; justify-content: space-bet
 .auth-card .brand > span { display: grid; place-items: center; width: 39px; height: 37px; background: var(--pink); border: 1.5px solid var(--ink); border-radius: 9px; transform: rotate(-6deg); }
 .auth-card h1 { font-size: 2rem; margin: 1rem 0; }
 .auth-card form > .button { width: 100%; margin-top: .4rem; }
+.password-input { position: relative; }
+.password-input input:not([type="checkbox"], [type="radio"]) { min-height: 44px; padding-inline-end: 3rem; }
+.password-toggle { position: absolute; inset-inline-end: .25rem; top: 50%; transform: translateY(-50%); }
 .auth-links { margin-top: 1rem; text-decoration: underline; }
 @media (max-width: 540px) {
   .masthead-inner { min-height: 62px; }
@@ -247,3 +251,45 @@ dialog > header { display: flex; align-items: center; justify-content: space-bet
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #211c26;
+  --surface: #2d2634;
+  --raised: #3b3144;
+  --text: #f8eef9;
+  --muted: #c9b9cd;
+  --line: #56465e;
+  --pink: #69415a;
+  --blue: #28465a;
+  --green: #355b49;
+  --yellow: #5c4527;
+  --ink: #cdbad2;
+  --accent: #e4abe0;
+  background: var(--canvas);
+  color: var(--text);
+}
+[data-theme="dark"] :focus-visible { outline-color: var(--accent); }
+[data-theme="dark"] :is(.masthead, .archive-toggle, .empty, progress, .note-card) { border-color: var(--line); }
+[data-theme="dark"] :is(.secondary, .profile-button, .task-check > span, .choices span, .archive-toggle, progress) { background: var(--raised); }
+[data-theme="dark"] progress::-webkit-progress-bar { background: var(--raised); }
+[data-theme="dark"] :is(.archive-toggle[aria-pressed="true"], .brand-icon) { background: var(--pink); }
+[data-theme="dark"] :is(.empty, .task-item, dialog, .auth-card) { background: var(--surface); }
+[data-theme="dark"] :is(.inline-form, .task-notes) { background: var(--canvas); }
+[data-theme="dark"] :is(.emoji-sticker, .icon-btn:hover:not(:disabled), .text-button:hover, .category-drag-handle:focus-visible) { background: #ffffff19; }
+[data-theme="dark"] .category-header { background: color-mix(in srgb, var(--category-color) 24%, var(--surface)); }
+[data-theme="dark"] :is(.brand-star, .greeting .today-label, .today-label span, .doodle, .doodle span:last-child, .add-task, .restore-task) { color: var(--accent); }
+[data-theme="dark"] .drag-handle { color: var(--muted); }
+[data-theme="dark"] .task-check input:checked + span { background: var(--green); }
+[data-theme="dark"] :is(.danger, .notice, .priority.high) { background: #592f44; color: #ffd7e3; }
+[data-theme="dark"] :is(.field small, .task-labels .overdue) { color: #ffb6ce; }
+[data-theme="dark"] .priority.medium { background: var(--yellow); color: #ffe3a3; }
+[data-theme="dark"] .priority.low { background: var(--blue); color: #caf0ff; }
+[data-theme="dark"] .note-indicator { background: #493455; color: #ecd3ff; }
+[data-theme="dark"] .note-card { background: color-mix(in srgb, var(--note-paper, #fff2bd) 14%, var(--surface)); }
+[data-theme="dark"] .note-card :is(input.note-title, textarea.note-content):focus { background: #ffffff14; }
+[data-theme="dark"] .celebration { background: #293f35; border-color: #60866e; }
+[data-theme="dark"] .skeletons i { background: var(--raised); }
+[data-theme="dark"] dialog::backdrop { background: #0e0a13ac; }
+[data-theme="dark"] .category-grid-item.drop-target { outline-color: var(--accent); }
+[data-theme="dark"] .category-insertion-marker { background: var(--accent); box-shadow: 0 0 0 3px #e4abe033; }
