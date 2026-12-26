@@ -34,6 +34,5 @@ export default function AuthPage({ mode }) {
       <Button type="submit" disabled={formState.isSubmitting}>{formState.isSubmitting ? 'Please wait…' : config.title}</Button>
     </form>
     <div className="auth-links">{mode === 'login' ? <Link to="/signup">Create account</Link> : <Link to="/login">Back to sign in</Link>}</div>
-    <div className="auth-links"><Link to="/download">Android app</Link></div>
   </section></main>;
 }

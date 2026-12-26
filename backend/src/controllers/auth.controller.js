@@ -14,19 +14,3 @@ export async function logout(req, res) {
 }
 export const me = (req, res) => res.json(auth.getProfile(req.user));
 export const profile = async (req, res) => res.json(await auth.updateProfile(req.user, req.input.body));
-
-function mobileToken(req) {
-  return req.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
-}
-
-function mobileResponse(res, session, status = 200) {
-  res.set('Cache-Control', 'no-store').status(status).json(session);
-}
-
-export const mobileSignup = async (req, res) => mobileResponse(res, await auth.signup(req.input.body), 201);
-export const mobileLogin = async (req, res) => mobileResponse(res, await auth.login(req.input.body));
-export const mobileRefresh = async (req, res) => mobileResponse(res, await auth.refresh(mobileToken(req)));
-export async function mobileLogout(req, res) {
-  await auth.logout(mobileToken(req));
-  res.sendStatus(204);
-}

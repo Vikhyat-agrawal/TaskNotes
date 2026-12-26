@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { BookOpen, LogOut, Plus, UserRound } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
@@ -35,7 +34,6 @@ export default function Header({ onAdd, canAdd }) {
       <div className="masthead-inner">
         <a className="brand" href="#notebook"><span className="brand-icon"><BookOpen size={23}/></span>TaskNote<span className="brand-star" aria-hidden="true">✦</span></a>
         <div className="account-bar">
-          <Link to="/download">Android app</Link>
           <button className="profile-button" type="button" onClick={() => setProfile(true)} aria-label="Your profile">
             {user.avatar ? <img src={user.avatar} alt=""/> : <UserRound size={18}/>}<span title={user.name}>{user.name}</span>
           </button>
