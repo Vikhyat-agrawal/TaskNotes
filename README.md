@@ -42,3 +42,7 @@ Serve `frontend/dist` with an SPA fallback, and route `/api/v1` to the backend b
 
 The backend keeps the existing task and note documents and stores each category's manual task order in its category document. Tasks without a saved manual rank use their previous position.
 
+
+## Install from Chrome
+
+Open the deployed HTTPS site in Chrome. Use **Install TaskNote** when the website offers it, or open Chrome's menu and select **Install app** or **Add to Home screen**. The installed app uses the same TaskNote account and requires an internet connection.

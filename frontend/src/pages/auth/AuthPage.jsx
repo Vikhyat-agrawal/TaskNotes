@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { useAuth } from '../../context/AuthContext';
 import { message } from '../../services/api';
 import { Button, Field } from '../../components/common/ui';
+import InstallButton from '../../components/common/InstallButton';
 const email = z.email('Enter a valid email address.');
 const password = z.string().min(8, 'Use at least 8 characters.');
 const forms = {
@@ -34,5 +35,6 @@ export default function AuthPage({ mode }) {
       <Button type="submit" disabled={formState.isSubmitting}>{formState.isSubmitting ? 'Please wait…' : config.title}</Button>
     </form>
     <div className="auth-links">{mode === 'login' ? <Link to="/signup">Create account</Link> : <Link to="/login">Back to sign in</Link>}</div>
+    <InstallButton/>
   </section></main>;
 }

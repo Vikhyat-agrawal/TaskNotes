@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import { message } from '../../services/api';
 import { Button, Field, Modal } from '../common/ui';
+import InstallButton from '../common/InstallButton';
 
 function Profile({ onClose }) {
   const { user, update } = useAuth();
@@ -50,7 +51,7 @@ export default function Header({ onAdd, canAdd }) {
         <h1 title={user.name}>Hey, {user.name.trim().split(/\s+/)[0]}!</h1>
         <p>Let’s get things done!</p>
       </div>
-      <div className="greeting-actions"><div className="doodle" aria-hidden="true"><span>✧</span><span>☺</span><span>✦</span></div><Button onClick={onAdd} disabled={!canAdd}><Plus size={19}/> Add category</Button></div>
+      <div className="greeting-actions"><div className="doodle" aria-hidden="true"><span>✧</span><span>☺</span><span>✦</span></div><Button onClick={onAdd} disabled={!canAdd}><Plus size={19}/> Add category</Button><InstallButton/></div>
     </section>
     {profile && <Profile onClose={() => setProfile(false)}/>}
   </>;
