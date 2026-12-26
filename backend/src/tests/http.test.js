@@ -38,6 +38,22 @@ test('HTTP resources, ownership and refresh rotation', { skip: !process.env.TEST
     const category = await alice.post(root + '/categories').set(authA).send({ name: 'Projects' }).expect(201);
     const categoryId = category.body._id;
     assert.equal(category.body.showProgress, true);
+    assert.equal(a.body.refreshToken, undefined);
+    const mobile = request(app);
+    const mobileAuth = root + '/auth/mobile';
+    const login = await mobile.post(mobileAuth + '/login').send({
+      email: 'alice@example.com', password: 'Passphrase123'
+    }).expect(200).expect('Cache-Control', 'no-store');
+    assert.equal(login.headers['set-cookie'], undefined);
+    const mobileCategories = await mobile.get(root + '/categories')
+      .set('Authorization', 'Bearer ' + login.body.accessToken).expect(200);
+    assert.equal(mobileCategories.body.items[0]._id, categoryId);
+    const refresh = token => mobile.post(mobileAuth + '/refresh').set('Authorization', 'Bearer ' + token);
+    const rotated = await refresh(login.body.refreshToken).expect(200);
+    await refresh(login.body.refreshToken).expect(401);
+    await mobile.post(mobileAuth + '/logout')
+      .set('Authorization', 'Bearer ' + rotated.body.refreshToken).expect(204);
+    await refresh(rotated.body.refreshToken).expect(401);
     const categoryPath = root + '/categories/' + categoryId;
     await alice.patch(categoryPath).set(authA).send({ showProgress: false }).expect(200);
     await alice.patch(root + '/categories/' + categoryId).set(authA).send({ name: 'Project work' }).expect(200);

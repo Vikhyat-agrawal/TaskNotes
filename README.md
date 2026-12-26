@@ -42,3 +42,12 @@ Serve `frontend/dist` with an SPA fallback, and route `/api/v1` to the backend b
 
 The backend keeps the existing task and note documents and stores each category's manual task order in its category document. Tasks without a saved manual rank use their previous position.
 
+
+## Android app and download page
+
+The Expo project lives in `mobile/`. It uses the same TaskNote API and MongoDB database as the web app. Deploy the updated backend before installing the app.
+
+1. From `mobile/`, run `npm install`. Copy `.env.example` to `.env` and set `EXPO_PUBLIC_API_URL` to your deployed HTTPS URL ending in `/api/v1`. Run `npm start` to open the app with Expo.
+2. Sign in with `npx eas-cli login` and link the project with `npx eas-cli init`. Set `EXPO_PUBLIC_API_URL` to the same value in the EAS **preview** environment.
+3. Run `npx eas-cli build --platform android --profile preview`. Allow unauthenticated artifact access if you want anyone visiting the Vercel page to download the APK. Use the same Android signing credentials for future releases so users can install updates.
+4. Set `VITE_ANDROID_APK_URL` in Vercel to the HTTPS APK URL or its Expo build download page. Redeploy and open `/download`. Verify the link in a signed-out browser and install the APK on an Android phone.

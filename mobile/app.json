@@ -1,0 +1,9 @@
+{
+  "expo": {
+    "name": "TaskNote",
+    "slug": "tasknote",
+    "version": "1.0.0",
+    "android": { "package": "com.tasknote.app" },
+    "plugins": ["expo-secure-store"]
+  }
+}

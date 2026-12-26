@@ -11,4 +11,8 @@ router.post('/login', throttle, validate(schema.login), controller.login);
 router.post('/refresh', controller.refresh);
 router.post('/logout', controller.logout);
 router.get('/me', authenticate, controller.me);
+router.post('/mobile/signup', throttle, validate(schema.signup), controller.mobileSignup);
+router.post('/mobile/login', throttle, validate(schema.login), controller.mobileLogin);
+router.post('/mobile/refresh', controller.mobileRefresh);
+router.post('/mobile/logout', controller.mobileLogout);
 export default router;
