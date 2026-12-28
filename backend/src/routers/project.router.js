@@ -35,23 +35,43 @@ function summary(project, stats = counts(project.tasks)) {
   return { _id, name, description, memberCount, deadline, joinedCount: project.joinedCount ?? project.members.length, stats };
 }
 
+function taskView(task) {
+  const { _id, title, description, categoryId, status, priority, dueDate, tags, attachments,
+    position, assignedTo, submittedAt, createdAt, updatedAt } = task;
+  return { _id, title, description, categoryId, status, priority, dueDate, tags, attachments,
+    position, assignedTo, submittedAt, createdAt, updatedAt, noteCount: task.notes.length };
+}
+
+function memberProgress(project) {
+  const assigned = new Map();
+  for (const task of project.tasks) {
+    if (!task.assignedTo) continue;
+    const group = assigned.get(task.assignedTo);
+    if (group) group.push(task);
+    else assigned.set(task.assignedTo, [task]);
+  }
+  return Object.fromEntries(project.members.map(member => [member.id, counts(assigned.get(member.id) ?? [])]));
+}
+
+function taskResult(project, req, task) {
+  if (req.query.compact !== '1') return;
+  return { present: () => ({ task: taskView(task), stats: counts(project.tasks), memberStats: memberProgress(project) }) };
+}
+
 async function workspace(project, req) {
   const membership = memberOf(project, req);
   const users = await User.find({ _id: { $in: project.members.map(member => member.userId) } }).select('name avatar').lean();
   const byId = new Map(users.map(user => [String(user._id), user]));
-  const tasks = project.tasks.map(task => {
-    const { notes, ...item } = task.toObject();
-    return { ...item, noteCount: notes.length };
-  });
+  const tasks = project.tasks.map(taskView);
+  const progress = memberProgress(project);
   return {
     ...summary(project), categories: project.categories, tasks, role: membership.role, myMemberId: membership.id,
     isOwner: String(project.ownerId) === req.user.id,
     ...(membership.role === 'admin' && { code: project.code }),
     members: project.members.map(member => {
       const user = byId.get(String(member.userId));
-      const assigned = tasks.filter(task => task.assignedTo === member.id);
       return { _id: member.id, name: user?.name ?? 'Deleted account', avatar: user?.avatar, role: member.role,
-        isOwner: String(member.userId) === String(project.ownerId), stats: counts(assigned) };
+        isOwner: String(member.userId) === String(project.ownerId), stats: progress[member.id] };
     })
   };
 }
@@ -69,7 +89,7 @@ function mutate(role, handler) {
         if (roles.indexOf(memberOf(project, req)?.role) < roles.indexOf(role)) throw new ApiError(403, 'You do not have permission for this action.');
         const result = await handler(project, req);
         await save(project);
-        return res.status(result?.status ?? 200).json(result?.entry ?? await workspace(project, req));
+        return res.status(result?.status ?? 200).json(result?.present?.() ?? result?.entry ?? await workspace(project, req));
       } catch (error) {
         if (error.name !== 'VersionError') return next(error);
       }
@@ -198,6 +218,7 @@ router.patch('/:projectId/tasks/:taskId', validate(patch(schema.task.omit({ cate
     throw new ApiError(409, 'Assigned tasks must go through completion review.');
   }
   task.set(req.input.body);
+  return taskResult(project, req, task);
 }));
 router.patch('/:projectId/tasks/:taskId/assignment', validate(z.object({ assignedTo: schema.id.nullable() })), mutate('admin', (project, req) => {
   const task = taskIn(project, req.params.taskId);
@@ -206,18 +227,21 @@ router.patch('/:projectId/tasks/:taskId/assignment', validate(z.object({ assigne
   const assignedTo = id ? project.members.id(id).id : null;
   if (task.assignedTo !== assignedTo) task.submittedAt = null;
   task.assignedTo = assignedTo;
+  return taskResult(project, req, task);
 }));
 router.post('/:projectId/tasks/:taskId/submit', mutate('view', (project, req) => {
   const task = taskIn(project, req.params.taskId);
   if (task.assignedTo !== memberOf(project, req).id) throw new ApiError(403, 'Only the assigned member can submit this task.');
   if (task.status === 'completed' || categoryIn(project, task.categoryId).archived) throw new ApiError(409, 'This task is already closed.');
   task.submittedAt ??= new Date();
+  return taskResult(project, req, task);
 }));
 router.patch('/:projectId/tasks/:taskId/review', validate(z.object({ approved: z.boolean() })), mutate('admin', (project, req) => {
   const task = taskIn(project, req.params.taskId);
   if (!task.assignedTo || !task.submittedAt) throw new ApiError(409, 'This task is not awaiting approval.');
   task.status = req.input.body.approved ? 'completed' : 'progress';
   task.submittedAt = null;
+  return taskResult(project, req, task);
 }));
 router.delete('/:projectId/tasks/:taskId', mutate('admin', (project, req) => {
   const task = taskIn(project, req.params.taskId);

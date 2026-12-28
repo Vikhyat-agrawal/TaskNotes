@@ -10,7 +10,7 @@ export default function TaskList({ tasks, archived, canDrag, sorting, onOrder, o
   const ids = tasks.map(task => task._id);
   const content = (
     <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-      <ul className="task-list">{tasks.map(task => <TaskItem key={task._id} task={task} project={project} archived={archived} canDrag={canDrag} sorting={sorting} onChange={fields => onChange(task._id, fields)} onDelete={() => onDelete(task._id)} onRestore={() => onRestore(task._id)} onNoteCountChange={delta => onNoteCountChange(task._id, delta)}/>)}</ul>
+      <ul className="task-list">{tasks.map(task => task.pendingSave ? <li className="task-item task-pending-save" key={task._id}><strong>{task.title}</strong><small role="status">Saving…</small></li> : <TaskItem key={task._id} task={task} project={project} archived={archived} canDrag={canDrag} sorting={sorting} onChange={fields => onChange(task._id, fields)} onDelete={() => onDelete(task._id)} onRestore={() => onRestore(task._id)} onNoteCountChange={delta => onNoteCountChange(task._id, delta)}/>)}</ul>
     </SortableContext>
   );
   if (project) return content;

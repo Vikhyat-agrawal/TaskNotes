@@ -79,6 +79,14 @@ test('project joining, roles, task assignment, notes and progress', { skip: !pro
     assert.equal(completed.tasks[0].priority, 'high');
     assert.equal(completed.tasks[0].noteCount, 1);
     assert.equal(completed.tasks[0].notes, undefined);
+    const full = await http.get(path).set(owner).expect(200);
+    const compact = await http.patch(taskPath + '?compact=1').set(owner).send({ priority: 'high' }).expect(200);
+    assert.equal(compact.body.task._id, task._id);
+    assert.deepEqual(compact.body.stats, completed.stats);
+    assert.equal(compact.body.memberStats[member._id].progress, 100);
+    assert.equal(compact.body.task.noteCount, 1);
+    assert.equal(compact.body.task.notes, undefined);
+    assert.ok(Buffer.byteLength(compact.text) < Buffer.byteLength(full.text));
     const { body: list } = await http.get(root).set(teammate).expect(200);
     assert.equal(list[0].stats.progress, 50);
     const notes = await http.get(taskPath + '/notes').set(teammate).expect(200);

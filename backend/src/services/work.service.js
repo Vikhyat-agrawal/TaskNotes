@@ -8,6 +8,17 @@ async function paginate(model, filter, query, sort) {
   ]);
   return { items, total, page, limit };
 }
+export async function notebook(userId) {
+  const [categories, tasks, notes] = await Promise.all([
+    Category.find({ userId, $or: [{ archived: false }, { archived: true, completedAt: { $exists: true } }] })
+      .select('name description color icon showProgress archived taskOrder').sort({ name: 1, _id: 1 }).lean(),
+    Task.find({ userId }).select('categoryId title description status priority dueDate tags attachments position')
+      .sort({ position: 1, _id: 1 }).lean(),
+    Note.aggregate([{ $match: { userId } }, { $group: { _id: '$taskId', count: { $sum: 1 } } }])
+  ]);
+  const counts = new Map(notes.map(note => [String(note._id), note.count]));
+  return { categories, tasks: tasks.map(task => ({ ...task, noteCount: counts.get(String(task._id)) ?? 0 })) };
+}
 export async function listCategories(userId, query) {
   const filter = query.completed ? { userId, archived: true, completedAt: { $exists: true } } : { userId, archived: false };
   if (query.q) filter.name = textMatch(query.q);

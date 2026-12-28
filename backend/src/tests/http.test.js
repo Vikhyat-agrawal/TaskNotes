@@ -76,6 +76,11 @@ test('HTTP resources, ownership and refresh rotation', { skip: !process.env.TEST
     const result = await alice.get(root + '/search').query({ q: 'documentation', limit: 1 }).set(authA).expect(200);
     assert.equal(result.body.total, 1);
     assert.equal(result.body.items[0].noteCount, 1);
+    const snapshot = await alice.get(root + '/notebook').set(authA).expect(200);
+    assert.ok(snapshot.body.categories.some(item => item._id === categoryId));
+    assert.equal(snapshot.body.tasks.find(item => root + '/tasks/' + item._id === taskPath).noteCount, 1);
+    const separate = await bob.get(root + '/notebook').set(authB).expect(200);
+    assert.deepEqual(separate.body, { categories: [], tasks: [] });
     const filtered = await alice.get(root + '/tasks').query({ priority: 'low' }).set(authA).expect(200);
     assert.equal(filtered.body.total, 0);
     const categories = await alice.get(root + '/categories').query({ q: 'College' }).set(authA).expect(200);

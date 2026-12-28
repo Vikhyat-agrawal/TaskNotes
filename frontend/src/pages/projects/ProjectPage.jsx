@@ -145,10 +145,18 @@ export default function ProjectPage({ connecting = false }) {
     return () => { current = false; };
   }, [path, revision]);
 
-  function save(method, endpoint, body) {
+  function save(method, endpoint, body, compact = false) {
     const operation = queue.current.then(async () => {
-      const data = await write(method, path + endpoint, body);
-      setResource({ data });
+      const data = await write(method, path + endpoint + (compact ? '?compact=1' : ''), body);
+      if (compact) {
+        setResource(previous => ({ data: {
+          ...previous.data, stats: data.stats,
+          tasks: previous.data.tasks.map(task => task._id === data.task._id ? data.task : task),
+          members: previous.data.members.map(member => ({ ...member, stats: data.memberStats[member._id] ?? member.stats }))
+        } }));
+      } else {
+        setResource({ data });
+      }
     });
     queue.current = operation.catch(() => {});
     return operation;
@@ -156,7 +164,7 @@ export default function ProjectPage({ connecting = false }) {
 
   async function assign(id, assignedTo) {
     setAssignment({ id, assignedTo });
-    try { await save('patch', '/tasks/' + id + '/assignment', { assignedTo }); }
+    try { await save('patch', '/tasks/' + id + '/assignment', { assignedTo }, true); }
     finally { setAssignment(null); }
   }
 
@@ -174,7 +182,7 @@ export default function ProjectPage({ connecting = false }) {
     deleteCategory: id => save('delete', '/categories/' + id),
     archive: (id, completed) => save('patch', '/categories/' + id + '/completion', { completed }),
     addTask: (categoryId, fields) => save('post', '/tasks', { ...fields, categoryId }),
-    updateTask: (id, fields) => save('patch', '/tasks/' + id, fields),
+    updateTask: (id, fields) => save('patch', '/tasks/' + id, fields, true),
     deleteTask: id => save('delete', '/tasks/' + id),
     changeNoteCount(id, delta) {
       setResource(previous => ({ data: { ...previous.data, tasks: previous.data.tasks.map(task =>
@@ -188,10 +196,20 @@ export default function ProjectPage({ connecting = false }) {
     const tasks = assignment ? project.tasks.map(task => task._id === assignment.id ? { ...task, assignedTo: assignment.assignedTo, submittedAt: task.assignedTo === assignment.assignedTo ? task.submittedAt : null } : task) : project.tasks;
     const memberNames = Object.fromEntries(project.members.map(member => [member._id, member.name]));
     const taskOptions = { path, members: project.members, memberNames, canEdit, canAdmin, assigning: Boolean(assignment), onAssign: assign, onUnassign: unassign, onMemberProfile: setProfileId,
-      onReview: (id, approved) => save('patch', '/tasks/' + id + '/review', { approved })
+      onReview: (id, approved) => save('patch', '/tasks/' + id + '/review', { approved }, true)
     };
+    const byCategory = new Map();
+    const byMember = new Map();
+    for (const task of tasks) {
+      if (!byCategory.has(task.categoryId)) byCategory.set(task.categoryId, []);
+      byCategory.get(task.categoryId).push(task);
+      if (task.assignedTo) {
+        if (!byMember.has(task.assignedTo)) byMember.set(task.assignedTo, []);
+        byMember.get(task.assignedTo).push(task);
+      }
+    }
     function assignedWork(member) {
-      const assigned = tasks.filter(task => task.assignedTo === member._id)
+      const assigned = (byMember.get(member._id) ?? [])
         .sort((a, b) => Number(a.status === 'completed') - Number(b.status === 'completed'));
       if (!assignment) return { member, tasks: assigned };
       const completed = assigned.filter(task => task.status === 'completed').length;
@@ -221,7 +239,7 @@ export default function ProjectPage({ connecting = false }) {
         const neighbor = tasks.find(task => task._id === over.id);
         if (!neighbor || moved.categoryId !== neighbor.categoryId) return;
         const category = project.categories.find(item => item._id === moved.categoryId);
-        const ids = orderTasks(tasks.filter(task => task.categoryId === category._id), category.taskOrder).map(task => task._id);
+        const ids = orderTasks(byCategory.get(category._id) ?? [], category.taskOrder).map(task => task._id);
         await save('patch', '/categories/' + category._id + '/task-order', {
           taskIds: arrayMove(ids, ids.indexOf(moved._id), ids.indexOf(neighbor._id)),
           ...(moved.priority !== neighbor.priority && { priorityChange: { id: moved._id, priority: neighbor.priority } })
@@ -257,7 +275,7 @@ export default function ProjectPage({ connecting = false }) {
                 <Button variant="secondary" onClick={() => setArchived(value => !value)}>{archived ? 'Active categories' : 'Archived categories'}</Button>
               </div>
               {categories.length ? categories.map(category => {
-                const items = orderTasks(tasks.filter(task => task.categoryId === category._id), category.taskOrder);
+                const items = orderTasks(byCategory.get(category._id) ?? [], category.taskOrder);
                 return <CategoryCard key={category._id} category={category} allTasks={items} visibleTasks={items}
                   history={archived} canDrag={canAdmin && !assignment} actions={actions} project={taskOptions}/>;
               }) : <Empty text={archived ? 'No archived categories.' : 'No active categories.'}/>}
@@ -268,7 +286,7 @@ export default function ProjectPage({ connecting = false }) {
               {project.members.map(member => <MemberCard key={member._id} {...assignedWork(member)}
                 categories={project.categories} assigning={Boolean(activeTask)} canAdmin={canAdmin}
                 onProfile={() => setProfileId(member._id)}
-                onSubmit={member._id === project.myMemberId ? id => save('post', '/tasks/' + id + '/submit') : undefined}
+                onSubmit={member._id === project.myMemberId ? id => save('post', '/tasks/' + id + '/submit', undefined, true) : undefined}
                 onUnassign={canAdmin ? unassign : undefined} busy={Boolean(assignment)}/>)}
             </aside>
           </div>

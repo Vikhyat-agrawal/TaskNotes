@@ -10,7 +10,8 @@ const hash = token => createHash('sha256').update(token).digest('hex');
 const randomToken = () => randomBytes(32).toString('hex');
 const publicUser = ({ id, name, email, avatar, categoryOrder }) => ({ id, name, email, avatar, categoryOrder });
 const invalid = () => new ApiError(401, 'Please sign in again.');
-const fallbackPassword = await bcrypt.hash(randomToken(), 12);
+// Use a precomputed dummy hash to keep failed-login work consistent without hashing on startup.
+const fallbackPassword = '$2b$12$dd7VxXZO306YPGQh4QAnBOIruZXCmbf7.DJi5tsZNINLDbe6L4DGa';
 
 async function issue(user) {
   const refreshToken = randomToken();
@@ -46,7 +47,7 @@ export async function authenticate(req, _res, next) {
   } catch {
     throw invalid();
   }
-  const user = await User.findById(payload.sub);
+  const user = await User.findById(payload.sub).select('name email avatar categoryOrder sessionVersion');
   if (!user || user.sessionVersion !== payload.version) throw invalid();
   req.user = user;
   next();

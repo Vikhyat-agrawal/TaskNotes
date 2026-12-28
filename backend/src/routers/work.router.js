@@ -9,6 +9,7 @@ const router = Router();
 const params = key => validate(z.object({ [key]: schema.id }), 'params');
 const patch = object => z.object(Object.fromEntries(Object.entries(object.shape).map(([key, field]) => [key, (field instanceof z.ZodDefault ? field.unwrap() : field).optional()]))).refine(value => Object.keys(value).length > 0, 'Provide a field to update');
 router.use(authenticate);
+router.get('/notebook', controller.notebook);
 router.patch('/users/me', validate(patch(schema.profile)), profile);
 const categoryList = schema.paging.extend({ completed: z.enum(['true', 'false']).optional().transform(value => value === 'true') });
 const taskOrder = z.object({ taskIds: z.array(schema.id).refine(items => new Set(items).size === items.length, 'Task IDs must be unique') });

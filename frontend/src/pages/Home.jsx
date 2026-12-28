@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Archive, Search } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
@@ -7,8 +7,7 @@ import Header from '../components/layout/Header';
 import CategoryCard from '../components/category/CategoryCard';
 import CategoryForm from '../components/category/CategoryForm';
 import { Empty, Result } from '../components/common/ui';
-import { listAll } from '../hooks/useResource';
-import { message, write } from '../services/api';
+import { get, message, write } from '../services/api';
 import { dateInput } from '../utils/constants';
 import { filterTasks, orderTasks } from '../utils/notebook';
 
@@ -22,9 +21,26 @@ export default function Home() {
   const [archived, setArchived] = useState(false);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('pending');
-  const query = search.trim().toLowerCase();
+  const query = useDeferredValue(search.trim().toLowerCase());
   const today = dateInput(new Date());
-  const categoryRanks = new Map(categoryOrder.map((id, index) => [id, index]));
+  const cards = useMemo(() => {
+    if (!notebook.data) return [];
+    const { categories, tasks } = notebook.data;
+    const categoryRanks = new Map(categoryOrder.map((id, index) => [id, index]));
+    const byCategory = new Map();
+    for (const task of tasks) {
+      if (!byCategory.has(task.categoryId)) byCategory.set(task.categoryId, []);
+      byCategory.get(task.categoryId).push(task);
+    }
+    return categories.filter(category => archived || !category.archived)
+      .sort((a, b) => (categoryRanks.get(a._id) ?? Infinity) - (categoryRanks.get(b._id) ?? Infinity) || a.name.localeCompare(b.name))
+      .map(category => {
+        const allTasks = orderTasks(byCategory.get(category._id) || [], category.taskOrder);
+        const categoryMatches = category.name.toLowerCase().includes(query) || category.description?.toLowerCase().includes(query);
+        const visibleTasks = filterTasks(allTasks, { filter: archived ? 'completed' : filter, query, categoryMatches, today });
+        return { category, allTasks, visibleTasks, show: archived ? (visibleTasks.length > 0 || (category.archived && categoryMatches)) : (!query || categoryMatches || visibleTasks.length > 0) && (['all', 'pending'].includes(filter) || visibleTasks.length > 0) };
+      }).filter(item => item.show);
+  }, [notebook.data, categoryOrder, archived, filter, query, today]);
 
   async function reorderCategories(categoryIds) {
     if (savingCategoryOrder) return;
@@ -44,8 +60,8 @@ export default function Home() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([listAll('/categories'), listAll('/categories', { completed: 'true' }), listAll('/tasks', { sort: 'position' })])
-      .then(([current, finished, tasks]) => { if (active) setNotebook({ data: { categories: [...current, ...finished], tasks } }); })
+    get('/notebook')
+      .then(data => { if (active) setNotebook({ data }); })
       .catch(error => { if (active) setNotebook({ error: message(error) }); });
     return () => { active = false; };
   }, [revision]);
@@ -69,12 +85,37 @@ export default function Home() {
       replaceCategory(await write('patch', '/categories/' + id + '/task-order', { taskIds }));
     },
     async addTask(categoryId, fields) {
-      const task = await write('post', '/tasks', { ...fields, categoryId });
-      setNotebook(previous => ({ data: { ...previous.data, tasks: [...previous.data.tasks, task] } }));
+      const temporaryId = 'saving-' + window.crypto.randomUUID();
+      const pending = { ...fields, title: fields.title.trim(), _id: temporaryId, categoryId,
+        status: 'todo', position: 0, noteCount: 0, pendingSave: true };
+      setNotebook(previous => ({ data: { ...previous.data, tasks: [...previous.data.tasks, pending] } }));
+      try {
+        const task = await write('post', '/tasks', { ...fields, categoryId });
+        setNotebook(previous => ({ data: { ...previous.data, tasks: previous.data.tasks.map(item => item._id === temporaryId ? task : item) } }));
+      } catch (error) {
+        setNotebook(previous => ({ data: { ...previous.data, tasks: previous.data.tasks.filter(item => item._id !== temporaryId) } }));
+        throw error;
+      }
     },
     async updateTask(id, fields) {
-      const task = await write('patch', '/tasks/' + id, fields);
-      setNotebook(previous => ({ data: { ...previous.data, tasks: previous.data.tasks.map(item => item._id === id ? { ...item, ...task } : item) } }));
+      const original = notebook.data.tasks.find(task => task._id === id);
+      if (fields.status && original?.statusSaving) return;
+      if (fields.status) {
+        setNotebook(previous => ({ data: { ...previous.data, tasks: previous.data.tasks.map(task =>
+          task._id === id ? { ...task, status: fields.status, statusSaving: true } : task) } }));
+      }
+      try {
+        const saved = await write('patch', '/tasks/' + id, fields);
+        const updates = Object.fromEntries(Object.keys(fields).map(key => [key, saved[key]]));
+        setNotebook(previous => ({ data: { ...previous.data, tasks: previous.data.tasks.map(task =>
+          task._id === id ? { ...task, ...updates, updatedAt: saved.updatedAt, ...(fields.status && { statusSaving: false }) } : task) } }));
+      } catch (error) {
+        if (fields.status && original) {
+          setNotebook(previous => ({ data: { ...previous.data, tasks: previous.data.tasks.map(task =>
+            task._id === id ? { ...task, status: original.status, statusSaving: false } : task) } }));
+        }
+        throw error;
+      }
     },
     changeNoteCount(id, delta) {
       setNotebook(previous => ({ data: { ...previous.data, tasks: previous.data.tasks.map(task =>
@@ -95,20 +136,7 @@ export default function Home() {
       </select>}
       <button className="archive-toggle" type="button" aria-pressed={archived} onClick={() => { setArchived(!archived); setFilter(archived ? 'pending' : 'all'); }}><Archive size={17}/> {archived ? 'Back to active' : 'Completed categories'}</button>
     </section>
-    <Result resource={{ ...notebook, reload: () => { setNotebook({ loading: true }); setRevision(value => value + 1); } }}>{({ categories, tasks }) => {
-      const byCategory = new Map();
-      for (const task of tasks) {
-        if (!byCategory.has(task.categoryId)) byCategory.set(task.categoryId, []);
-        byCategory.get(task.categoryId).push(task);
-      }
-      const cards = categories.filter(category => archived || !category.archived)
-        .sort((a, b) => (categoryRanks.get(a._id) ?? Infinity) - (categoryRanks.get(b._id) ?? Infinity) || a.name.localeCompare(b.name))
-        .map(category => {
-          const allTasks = orderTasks(byCategory.get(category._id) || [], category.taskOrder);
-          const categoryMatches = category.name.toLowerCase().includes(query) || category.description?.toLowerCase().includes(query);
-          const visibleTasks = filterTasks(allTasks, { filter: archived ? 'completed' : filter, query, categoryMatches, today });
-          return { category, allTasks, visibleTasks, show: archived ? (visibleTasks.length > 0 || (category.archived && categoryMatches)) : (!query || categoryMatches || visibleTasks.length > 0) && (['all', 'pending'].includes(filter) || visibleTasks.length > 0) };
-        }).filter(item => item.show);
+    <Result resource={{ ...notebook, reload: () => { setNotebook({ loading: true }); setRevision(value => value + 1); } }}>{() => {
       if (!cards.length) return <Empty text={query || !['all', 'pending'].includes(filter) ? 'Nothing matches this view.' : archived ? 'No completed tasks yet.' : 'Your notebook is empty. Add a category to get started!'}/>;
       const unfiltered = !archived && !query && ['all', 'pending'].includes(filter);
       return <CategoryGrid accountId={user.id} cards={cards} enabled={unfiltered} saving={savingCategoryOrder} onReorder={reorderCategories}

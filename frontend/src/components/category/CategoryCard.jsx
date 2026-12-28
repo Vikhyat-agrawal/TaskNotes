@@ -18,6 +18,7 @@ export default function CategoryCard({ category, allTasks, visibleTasks, history
   const [sorting, setSorting] = useState(false);
   const [localOrder, setLocalOrder] = useState(null);
   const completed = allTasks.filter(task => task.status === 'completed').length;
+  const hasPendingChanges = allTasks.some(task => task.pendingSave || task.statusSaving);
   const remaining = allTasks.length - completed;
   const complete = allTasks.length > 0 && remaining === 0;
   const shownTasks = localOrder && canDrag && localOrder.length === visibleTasks.length
@@ -50,7 +51,7 @@ export default function CategoryCard({ category, allTasks, visibleTasks, history
       {category.showProgress !== false
         ? <div className="category-progress"><progress value={completed} max={allTasks.length || 1} aria-label={category.name + ' completion'}/><span>{completed}/{allTasks.length} done</span></div>
         : <p className="category-progress" aria-live="polite">{remaining} {remaining === 1 ? 'task' : 'tasks'} left</p>}
-      {visibleTasks.length ? <TaskList tasks={shownTasks} project={project} archived={category.archived} canDrag={canDrag && !category.archived && (Boolean(project) || visibleTasks.length > 1)} sorting={sorting}
+      {visibleTasks.length ? <TaskList tasks={shownTasks} project={project} archived={category.archived} canDrag={canDrag && !hasPendingChanges && !category.archived && (Boolean(project) || visibleTasks.length > 1)} sorting={sorting}
         onChange={actions.updateTask} onDelete={actions.deleteTask} onNoteCountChange={actions.changeNoteCount}
         onRestore={async id => {
           if (category.archived) await actions.archive(category._id, false);
@@ -74,7 +75,7 @@ export default function CategoryCard({ category, allTasks, visibleTasks, history
       {canEdit && !history && !category.archived && !adding && <button className="text-button add-task" type="button" onClick={() => setAdding('footer')}><Plus size={18}/> Add task</button>}
       {adding === 'footer' && taskForm}
       {canAdmin && !history && complete && !category.archived && <div className="celebration" role="status">
-        <p>🎉 Yay! You finished everything!</p><Button variant="secondary" disabled={moving || sorting} onClick={toggleArchive}><Check size={20}/> Put away category</Button>
+        <p>🎉 Yay! You finished everything!</p><Button variant="secondary" disabled={moving || sorting || hasPendingChanges} onClick={toggleArchive}><Check size={20}/> Put away category</Button>
       </div>}
     </div>
     {editing && <CategoryForm category={category} onClose={() => setEditing(false)} onSave={fields => actions.saveCategory(category._id, fields)}/>}

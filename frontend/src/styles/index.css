@@ -380,3 +380,6 @@ dialog > header { display: flex; align-items: center; justify-content: space-bet
   .task-row.project-assigned-row { grid-template-columns: auto minmax(0, 1fr); }
   .task-row.project-assigned-row:not(:has(.drag-handle)) { grid-template-columns: minmax(0, 1fr); }
 }
+
+.task-pending-save { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .65rem .4rem; }
+.task-pending-save small { color: var(--muted); }
