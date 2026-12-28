@@ -3,7 +3,8 @@ import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { loadProjectList, loadProjectPage, warmProject } from '../services/projectResources';
 const AuthPage = lazy(() => import('../pages/auth/AuthPage'));
-const Home = lazy(() => import('../pages/Home'));
+const loadHome = () => import('../pages/Home');
+const Home = lazy(loadHome);
 
 const Projects = lazy(loadProjectList);
 const ProjectPage = lazy(loadProjectPage);
