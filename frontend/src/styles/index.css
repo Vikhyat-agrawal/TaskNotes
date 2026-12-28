@@ -301,7 +301,7 @@ dialog > header { display: flex; align-items: center; justify-content: space-bet
 .project-heading h1, .project-navbar h1 { font-size: clamp(1.8rem, 5vw, 3rem); }
 .project-heading h1, .project-team h2, .project-card > p { display: flex; align-items: center; gap: .45rem; }
 .project-navbar > div { min-width: 0; }
-.project-navbar > div > a { text-decoration: underline; }
+.project-back { margin-bottom: .55rem; text-decoration: none; }
 .project-progress { display: grid; gap: .3rem; min-width: 0; }
 .project-progress progress { width: 100%; --category-color: #bb84bf; }
 .project-progress small { color: var(--muted); }

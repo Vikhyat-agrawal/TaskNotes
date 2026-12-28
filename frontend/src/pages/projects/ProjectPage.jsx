@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useParams } from 'react-router-dom';
-import { Check, Copy, Plus, UserMinus, Users } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Plus, UserMinus, Users } from 'lucide-react';
 import { DndContext, DragOverlay, KeyboardSensor, MeasuringStrategy, PointerSensor, closestCenter,
   pointerWithin, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
 import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
@@ -229,7 +229,7 @@ export default function ProjectPage({ connecting = false }) {
 
     return <>
       <div className="project-navbar">
-        <div><Link to="/projects">← Projects</Link><h1>{project.name}</h1></div>
+        <div><Link className="button secondary project-back" to="/projects"><ArrowLeft size={17} aria-hidden="true"/> Back</Link><h1>{project.name}</h1></div>
         <nav className="feature-switcher" aria-label="Project sections">
           <NavLink end to={path}>Tasks</NavLink><NavLink to={path + '/connect'}>Connect</NavLink>
           <button type="button" className="text-button" onClick={() => setProfileId(project.myMemberId)}>My project profile</button>
