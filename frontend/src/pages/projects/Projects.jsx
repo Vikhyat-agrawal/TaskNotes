@@ -13,7 +13,7 @@ export function ProjectProgress({ stats, label }) {
   </div>;
 }
 
-function ProjectForm({ joining, onCancel, onSave }) {
+export function ProjectForm({ joining, project, onCancel, onSave }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   return <form onSubmit={async event => {
@@ -27,14 +27,14 @@ function ProjectForm({ joining, onCancel, onSave }) {
   }}>
     {joining ? <Field label="Joining code"><input name="code" required minLength={12} maxLength={12} autoCapitalize="characters" autoComplete="off"/></Field> :
       <>
-        <Field label="Project name"><input name="name" required maxLength={120}/></Field>
-        <Field label="Description"><textarea name="description" rows={3} maxLength={10000}/></Field>
-        <Field label="Number of members"><input name="memberCount" type="number" min={1} max={100} defaultValue={1} required/></Field>
-        <Field label="Deadline"><input name="deadline" type="date" required/></Field>
+        <Field label="Project name"><input name="name" defaultValue={project?.name} required maxLength={120}/></Field>
+        <Field label="Description"><textarea name="description" defaultValue={project?.description} rows={3} maxLength={10000}/></Field>
+        <Field label="Number of members"><input name="memberCount" type="number" min={1} max={100} defaultValue={project?.memberCount ?? 1} required/></Field>
+        <Field label="Deadline"><input name="deadline" type="date" defaultValue={project?.deadline} required/></Field>
       </>}
     {error && <p className="notice" role="alert">{error}</p>}
     <div className="actions"><Button variant="secondary" disabled={busy} onClick={onCancel}>Cancel</Button>
-      <Button type="submit" disabled={busy}>{busy ? 'Saving…' : joining ? 'Join project' : 'Add project'}</Button></div>
+      <Button type="submit" disabled={busy}>{busy ? 'Saving…' : joining ? 'Join project' : project ? 'Save changes' : 'Add project'}</Button></div>
   </form>;
 }
 

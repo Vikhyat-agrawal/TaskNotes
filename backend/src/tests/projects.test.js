@@ -95,6 +95,14 @@ test('project joining, roles, task assignment, notes and progress', { skip: !pro
     const removed = await http.delete(path + '/members/' + member._id).set(owner).expect(200);
     assert.equal(removed.body.tasks[0].assignedTo, null);
     await http.get(path).set(teammate).expect(404);
+    await http.patch(path).set(teammate).send({ name: 'Forbidden' }).expect(404);
+    const edited = await http.patch(path).set(owner).send({ name: 'Updated project', memberCount: 12 }).expect(200);
+    assert.equal(edited.body.name, 'Updated project');
+    assert.equal(edited.body.deadline, '2099-03-04');
+    assert.equal(edited.body.tasks.length, 1);
+    await http.delete(path).set(teammate).expect(404);
+    await http.delete(path).set(owner).expect(204);
+    await http.get(path).set(owner).expect(404);
   } finally {
     await mongoose.connection.dropDatabase();
     await mongoose.disconnect();

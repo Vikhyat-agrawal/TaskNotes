@@ -116,6 +116,15 @@ router.get('/:projectId', async (req, res) => {
   const project = requireFound(await Project.findOne({ _id: schema.id.parse(req.params.projectId), ...projectScope(req) }));
   res.json(await workspace(project, req));
 });
+router.patch('/:projectId', validate(patch(creation)), mutate('admin', (project, req) => {
+  project.set(req.input.body);
+}));
+router.delete('/:projectId', async (req, res) => {
+  const project = requireFound(await Project.findOne({ _id: schema.id.parse(req.params.projectId), ...projectScope(req) }).select('ownerId'));
+  if (String(project.ownerId) !== req.user.id) throw new ApiError(403, 'Only the project owner can delete this project.');
+  await Project.deleteOne({ _id: project._id, ownerId: req.user._id });
+  res.sendStatus(204);
+});
 router.patch('/:projectId/members/:memberId', validate(roleSchema), mutate('admin', (project, req) => {
   const member = requireFound(project.members.id(schema.id.parse(req.params.memberId)));
   const owner = String(project.ownerId);

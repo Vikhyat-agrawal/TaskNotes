@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, Copy, Plus, UserMinus, Users } from 'lucide-react';
+import { Link, NavLink, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, Check, Copy, Pencil, Plus, Trash2, UserMinus, Users } from 'lucide-react';
 import { DndContext, DragOverlay, KeyboardSensor, MeasuringStrategy, PointerSensor, closestCenter,
   pointerWithin, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
 import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
@@ -13,7 +13,7 @@ import CategoryForm from '../../components/category/CategoryForm';
 import { get, write, message } from '../../services/api';
 import { orderTasks } from '../../utils/notebook';
 import { statusLabels } from '../../utils/constants';
-import { ProjectProgress } from './Projects';
+import { ProjectForm, ProjectProgress } from './Projects';
 
 const memberPrefix = 'member:';
 const roleNames = { view: 'View', editor: 'Editor', admin: 'Admin' };
@@ -122,10 +122,12 @@ function Connect({ project, onRole, onRemove }) {
 
 export default function ProjectPage({ connecting = false }) {
   const { projectId } = useParams();
+  const navigate = useNavigate();
   const path = '/projects/' + projectId;
   const [resource, setResource] = useState({ loading: true });
   const [revision, setRevision] = useState(0);
   const [creating, setCreating] = useState(false);
+  const [projectAction, setProjectAction] = useState(null);
   const [archived, setArchived] = useState(false);
   const [dragging, setDragging] = useState(null);
   const [assignment, setAssignment] = useState(null);
@@ -234,6 +236,10 @@ export default function ProjectPage({ connecting = false }) {
           <NavLink end to={path}>Tasks</NavLink><NavLink to={path + '/connect'}>Connect</NavLink>
           <button type="button" className="text-button" onClick={() => setProfileId(project.myMemberId)}>My project profile</button>
         </nav>
+        {canAdmin && <div className="project-controls" aria-label="Manage project">
+          <Button variant="secondary" onClick={() => setProjectAction('edit')}><Pencil size={16}/> Edit project</Button>
+          {project.isOwner && <Button variant="danger" onClick={() => setProjectAction('delete')}><Trash2 size={16}/> Delete project</Button>}
+        </div>}
       </div>
       {!connecting && <div className="project-overview-strip">
         <ProjectProgress label="Project progress" stats={project.stats}/>
@@ -270,6 +276,21 @@ export default function ProjectPage({ connecting = false }) {
             {activeTask && <div className="project-drag-preview">{activeTask.title}</div>}
           </DragOverlay>, document.body)}
         </DndContext>}
+      {projectAction === 'edit' && canAdmin && <Modal title="Edit project" onClose={() => setProjectAction(null)}>
+        <ProjectForm project={project} onCancel={() => setProjectAction(null)} onSave={async fields => {
+          await save('patch', '', fields);
+          setProjectAction(null);
+          toast.success('Project updated');
+        }}/>
+      </Modal>}
+      {projectAction === 'delete' && project.isOwner && <ConfirmDialog title={'Delete ' + project.name + '?'}
+        description="This permanently deletes the project, its categories, tasks, notes, and team memberships."
+        onClose={() => setProjectAction(null)} onConfirm={async () => {
+          await queue.current;
+          await write('delete', path);
+          toast.success('Project deleted');
+          navigate('/projects', { replace: true });
+        }}/>}
       {profile && <MemberProfile {...profile} onUnassign={canAdmin ? unassign : undefined} busy={Boolean(assignment)}
         categories={project.categories} onClose={() => setProfileId(null)}/>}
       {creating && canAdmin && <CategoryForm onClose={() => setCreating(false)} onSave={async fields => {
