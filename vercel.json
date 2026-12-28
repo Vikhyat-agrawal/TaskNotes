@@ -10,6 +10,10 @@
       "destination": "/api/tasknote?__tasknote_path=:path*"
     },
     {
+      "source": "/projects/:path*",
+      "destination": "/index.html"
+    },
+    {
       "source": "/login",
       "destination": "/index.html"
     },

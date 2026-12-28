@@ -8,6 +8,7 @@ import { ApiError } from '../utils/http.js';
 import { handleError, notFound } from '../middleware/http.js';
 import auth from '../routers/auth.router.js';
 import work from '../routers/work.router.js';
+import projects from '../routers/project.router.js';
 const app = express();
 app.disable('x-powered-by');
 app.use(helmet());
@@ -31,6 +32,7 @@ app.use('/api/v1', (req, _res, next) => {
 });
 app.get('/api/v1/health', (_req, res) => res.json({ status: 'ok' }));
 app.use('/api/v1/auth', auth, notFound);
+app.use('/api/v1/projects', projects, notFound);
 app.use('/api/v1', work);
 app.use(notFound, handleError);
 export default app;

@@ -46,3 +46,11 @@ The backend keeps the existing task and note documents and stores each category'
 ## Install from Chrome
 
 Open the deployed HTTPS site in Chrome. Use **Install TaskNote** when the website offers it, or open Chrome's menu and select **Install app** or **Add to Home screen**. The installed app uses the same TaskNote account and requires an internet connection.
+
+## Project Manager
+
+Select **Project Manager** in the header. Use **Add project** to start a workspace or **Join project** with a code from a project admin. The member count entered during creation is the planned team size. Projects also show the number of registered members who have joined.
+
+New members join with View access. Editors can create and update tasks and notes. Admins manage categories, assignments and membership. The project owner can appoint and remove other admins. In a project's Tasks section, drag a task by its grip onto a team member, or open the task and choose an assigned member.
+
+Project data is stored in a separate MongoDB collection and uses the existing TaskNote authentication and deployment configuration.

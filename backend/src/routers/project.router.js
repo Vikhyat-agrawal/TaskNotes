@@ -1,0 +1,218 @@
+import { randomBytes } from 'node:crypto';
+import { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
+import mongoose from 'mongoose';
+import { z } from 'zod';
+import { Project } from '../models/project.js';
+import { User } from '../models/index.js';
+import { authenticate } from '../services/auth.service.js';
+import { validate } from '../middleware/http.js';
+import { ApiError, requireFound } from '../utils/http.js';
+import * as schema from '../validation/schemas.js';
+
+const router = Router();
+const roles = ['view', 'editor', 'admin'];
+const patch = object => z.object(Object.fromEntries(Object.entries(object.shape)
+  .map(([key, field]) => [key, (field instanceof z.ZodDefault ? field.unwrap() : field).optional()])))
+  .refine(input => Object.keys(input).length > 0, 'Provide a field to update');
+const creation = z.object({
+  name: z.string().trim().min(1).max(120), description: z.string().trim().max(10000),
+  memberCount: z.number().int().min(1).max(100), deadline: z.iso.date()
+});
+const join = z.object({ code: z.string().trim().toUpperCase().regex(/^[A-F0-9]{12}$/, 'Enter a valid project code.') });
+const roleSchema = z.object({ role: z.enum(roles) });
+const projectScope = req => ({ 'members.userId': req.user._id });
+const memberOf = (project, req) => project.members.find(member => String(member.userId) === req.user.id);
+
+function counts(tasks) {
+  const completed = tasks.filter(task => task.status === 'completed').length;
+  const total = tasks.length;
+  return { completed, total, progress: total ? Math.round(10000 * completed / total) / 100 : 0 };
+}
+
+function summary(project, stats = counts(project.tasks)) {
+  const { _id, name, description, memberCount, deadline } = project;
+  return { _id, name, description, memberCount, deadline, joinedCount: project.joinedCount ?? project.members.length, stats };
+}
+
+async function workspace(project, req) {
+  const membership = memberOf(project, req);
+  const users = await User.find({ _id: { $in: project.members.map(member => member.userId) } }).select('name avatar').lean();
+  const byId = new Map(users.map(user => [String(user._id), user]));
+  const tasks = project.tasks.map(task => {
+    const { notes, ...item } = task.toObject();
+    return { ...item, noteCount: notes.length };
+  });
+  return {
+    ...summary(project), categories: project.categories, tasks, role: membership.role,
+    isOwner: String(project.ownerId) === req.user.id,
+    ...(membership.role === 'admin' && { code: project.code }),
+    members: project.members.map(member => {
+      const user = byId.get(String(member.userId));
+      const assigned = tasks.filter(task => task.assignedTo === member.id);
+      return { _id: member.id, name: user?.name ?? 'Deleted account', avatar: user?.avatar, role: member.role,
+        isOwner: String(member.userId) === String(project.ownerId), stats: counts(assigned) };
+    })
+  };
+}
+
+async function save(project) {
+  if (mongoose.mongo.BSON.calculateObjectSize(project.toObject()) > 15 * 1024 * 1024) throw new ApiError(409, 'This project has reached its storage limit.');
+  await project.save();
+}
+
+function mutate(role, handler) {
+  return async (req, res, next) => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const project = requireFound(await Project.findOne({ _id: schema.id.parse(req.params.projectId), ...projectScope(req) }));
+        if (roles.indexOf(memberOf(project, req)?.role) < roles.indexOf(role)) throw new ApiError(403, 'You do not have permission for this action.');
+        const result = await handler(project, req);
+        await save(project);
+        return res.status(result?.status ?? 200).json(result?.entry ?? await workspace(project, req));
+      } catch (error) {
+        if (error.name !== 'VersionError') return next(error);
+      }
+    }
+    next(new ApiError(409, 'The project changed. Refresh and try again.'));
+  };
+}
+
+function taskIn(project, key) {
+  return requireFound(project.tasks.id(schema.id.parse(key)));
+}
+
+function categoryIn(project, key) {
+  return requireFound(project.categories.id(schema.id.parse(key)));
+}
+
+router.use(authenticate);
+router.get('/', async (req, res) => {
+  const projects = await Project.aggregate([
+    { $match: projectScope(req) },
+    { $sort: { updatedAt: -1 } },
+    { $project: { name: 1, description: 1, memberCount: 1, deadline: 1, joinedCount: { $size: '$members' }, 'tasks.status': 1 } }
+  ]);
+  res.json(projects.map(project => summary(project)));
+});
+router.post('/', validate(creation), async (req, res) => {
+  const project = await Project.create({
+    ...req.input.body, ownerId: req.user._id, code: randomBytes(6).toString('hex').toUpperCase(),
+    members: [{ userId: req.user._id, role: 'admin' }],
+    categories: [schema.category.parse({ name: 'Tasks' })]
+  });
+  res.status(201).json(await workspace(project, req));
+});
+router.post('/join', rateLimit({ windowMs: 60_000, limit: 20 }), validate(join), async (req, res) => {
+  const filter = { code: req.input.body.code };
+  const project = requireFound(await Project.findOneAndUpdate(
+    { ...filter, 'members.userId': { $ne: req.user._id }, 'members.99': { $exists: false } },
+    { $push: { members: { userId: req.user._id, role: 'view' } }, $inc: { __v: 1 } },
+    { returnDocument: 'after' }
+  ) ?? await Project.findOne({ ...filter, ...projectScope(req) }));
+  res.json(await workspace(project, req));
+});
+router.get('/:projectId', async (req, res) => {
+  const project = requireFound(await Project.findOne({ _id: schema.id.parse(req.params.projectId), ...projectScope(req) }));
+  res.json(await workspace(project, req));
+});
+router.patch('/:projectId/members/:memberId', validate(roleSchema), mutate('admin', (project, req) => {
+  const member = requireFound(project.members.id(schema.id.parse(req.params.memberId)));
+  const owner = String(project.ownerId);
+  if (String(member.userId) === owner || ((member.role === 'admin' || req.input.body.role === 'admin') && req.user.id !== owner)) {
+    throw new ApiError(403, 'Only the project owner can appoint or change other admins.');
+  }
+  member.role = req.input.body.role;
+}));
+
+router.delete('/:projectId/members/:memberId', mutate('admin', (project, req) => {
+  const member = requireFound(project.members.id(schema.id.parse(req.params.memberId)));
+  if (String(member.userId) === String(project.ownerId) ||
+      (member.role === 'admin' && req.user.id !== String(project.ownerId))) {
+    throw new ApiError(403, 'This member cannot be removed by your role.');
+  }
+  for (const task of project.tasks) if (task.assignedTo === member.id) task.assignedTo = null;
+  member.deleteOne();
+}));
+
+router.post('/:projectId/categories', validate(schema.category), mutate('admin', (project, req) => {
+  if (project.categories.length >= 200) throw new ApiError(409, 'This project has reached its category limit.');
+  project.categories.push(req.input.body);
+}));
+router.patch('/:projectId/categories/:categoryId', validate(patch(schema.category)), mutate('admin', (project, req) => {
+  categoryIn(project, req.params.categoryId).set(req.input.body);
+}));
+router.patch('/:projectId/categories/:categoryId/completion', validate(z.object({ completed: z.boolean() })), mutate('admin', (project, req) => {
+  const category = categoryIn(project, req.params.categoryId);
+  if (req.input.body.completed && project.tasks.some(task => task.categoryId === category.id && task.status !== 'completed')) {
+    throw new ApiError(409, 'Complete all tasks before archiving the category.');
+  }
+  category.archived = req.input.body.completed;
+}));
+router.patch('/:projectId/categories/:categoryId/task-order', validate(z.object({
+  taskIds: z.array(schema.id).max(500), priorityChange: z.object({ id: schema.id, priority: z.enum(schema.priorities) }).optional()
+})), mutate('admin', (project, req) => {
+  const category = categoryIn(project, req.params.categoryId);
+  const ids = new Set(project.tasks.filter(task => task.categoryId === category.id).map(task => task.id));
+  const { taskIds, priorityChange } = req.input.body;
+  if (taskIds.length !== ids.size || new Set(taskIds).size !== ids.size || taskIds.some(id => !ids.has(id))) {
+    throw new ApiError(409, 'The category tasks changed. Refresh and try again.');
+  }
+  if (priorityChange && !ids.has(priorityChange.id)) throw new ApiError(400, 'The task is outside this category.');
+  if (priorityChange) taskIn(project, priorityChange.id).priority = priorityChange.priority;
+  category.taskOrder = taskIds;
+}));
+router.delete('/:projectId/categories/:categoryId', mutate('admin', (project, req) => {
+  const category = categoryIn(project, req.params.categoryId);
+  if (project.tasks.some(task => task.categoryId === category.id && task.status !== 'completed')) throw new ApiError(409, 'Finish or remove the pending tasks first.');
+  project.tasks = project.tasks.filter(task => task.categoryId !== category.id);
+  category.deleteOne();
+}));
+
+router.post('/:projectId/tasks', validate(schema.task), mutate('editor', (project, req) => {
+  const category = categoryIn(project, req.input.body.categoryId);
+  if (category.archived) throw new ApiError(409, 'Restore the category before adding tasks.');
+  if (project.tasks.length >= 500) throw new ApiError(409, 'This project has reached its task limit.');
+  project.tasks.push({ ...req.input.body, categoryId: category.id });
+}));
+router.patch('/:projectId/tasks/:taskId', validate(patch(schema.task.omit({ categoryId: true, position: true }))), mutate('editor', (project, req) => {
+  const task = taskIn(project, req.params.taskId);
+  if (categoryIn(project, task.categoryId).archived && req.input.body.status && req.input.body.status !== 'completed') {
+    throw new ApiError(409, 'Restore the category before reopening its tasks.');
+  }
+  task.set(req.input.body);
+}));
+router.patch('/:projectId/tasks/:taskId/assignment', validate(z.object({ assignedTo: schema.id.nullable() })), mutate('admin', (project, req) => {
+  const task = taskIn(project, req.params.taskId);
+  const id = req.input.body.assignedTo;
+  if (id && !project.members.id(id)) throw new ApiError(400, 'Choose a member of this project.');
+  task.assignedTo = id ? project.members.id(id).id : null;
+}));
+router.delete('/:projectId/tasks/:taskId', mutate('admin', (project, req) => {
+  const task = taskIn(project, req.params.taskId);
+  const category = categoryIn(project, task.categoryId);
+  category.taskOrder = category.taskOrder.filter(id => id !== task.id);
+  task.deleteOne();
+}));
+
+router.get('/:projectId/tasks/:taskId/notes', async (req, res) => {
+  const project = requireFound(await Project.findOne({ _id: schema.id.parse(req.params.projectId), ...projectScope(req) }));
+  res.json([...taskIn(project, req.params.taskId).notes].reverse());
+});
+router.post('/:projectId/tasks/:taskId/notes', validate(schema.note), mutate('editor', (project, req) => {
+  const task = taskIn(project, req.params.taskId);
+  if (task.notes.length >= 100) throw new ApiError(409, 'This task has reached its note limit.');
+  task.notes.push(req.input.body);
+  return { status: 201, entry: task.notes.at(-1) };
+}));
+router.patch('/:projectId/tasks/:taskId/notes/:noteId', validate(patch(schema.note)), mutate('editor', (project, req) => {
+  const note = requireFound(taskIn(project, req.params.taskId).notes.id(schema.id.parse(req.params.noteId)));
+  note.set(req.input.body);
+  return { entry: note };
+}));
+router.delete('/:projectId/tasks/:taskId/notes/:noteId', mutate('editor', (project, req) => {
+  const note = requireFound(taskIn(project, req.params.taskId).notes.id(schema.id.parse(req.params.noteId)));
+  note.deleteOne();
+  return { entry: { deleted: true } };
+}));
+export default router;

@@ -1,5 +1,6 @@
+import { NavLink } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import { BookOpen, LogOut, Plus, UserRound } from 'lucide-react';
+import { BookOpen, FolderKanban, LogOut, Plus, UserRound } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
@@ -48,14 +49,17 @@ function Profile({ onClose }) {
   </Modal>;
 }
 
-export default function Header({ onAdd, canAdd }) {
+export default function Header({ onAdd, canAdd, workspace = 'notebook' }) {
   const { user, signOut } = useAuth();
   const [profile, setProfile] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   return <>
     <header className="masthead">
       <div className="masthead-inner">
-        <a className="brand" href="#notebook"><span className="brand-icon"><BookOpen size={23}/></span>TaskNote<span className="brand-star" aria-hidden="true">✦</span></a>
+        <nav className="workspace-switcher" aria-label="Workspaces">
+          <NavLink className="brand" to="/" end><span className="brand-icon"><BookOpen size={23}/></span>TaskNote</NavLink>
+          <NavLink className="project-switch" to="/projects"><FolderKanban size={20} aria-hidden="true"/> Project Manager</NavLink>
+        </nav>
         <div className="account-bar">
           <ThemeToggle/>
           <button className="profile-button" type="button" onClick={() => setProfile(true)} aria-label="Your profile">
@@ -68,14 +72,14 @@ export default function Header({ onAdd, canAdd }) {
         </div>
       </div>
     </header>
-    <section className="greeting">
+    {workspace === 'notebook' && <section className="greeting">
       <div>
         <p className="today-label"><span aria-hidden="true">✦</span> <NotebookDateTime/></p>
         <h1 title={user.name}>Hey, {user.name.trim().split(/\s+/)[0]}!</h1>
         <p>Let’s get things done!</p>
       </div>
       <div className="greeting-actions"><div className="doodle" aria-hidden="true"><span>✧</span><span>☺</span><span>✦</span></div><Button onClick={onAdd} disabled={!canAdd}><Plus size={19}/> Add category</Button><InstallButton/></div>
-    </section>
+    </section>}
     {profile && <Profile onClose={() => setProfile(false)}/>}
   </>;
 }

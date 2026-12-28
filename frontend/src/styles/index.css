@@ -293,3 +293,42 @@ dialog > header { display: flex; align-items: center; justify-content: space-bet
 [data-theme="dark"] dialog::backdrop { background: #0e0a13ac; }
 [data-theme="dark"] .category-grid-item.drop-target { outline-color: var(--accent); }
 [data-theme="dark"] .category-insertion-marker { background: var(--accent); box-shadow: 0 0 0 3px #e4abe033; }
+
+.workspace-switcher, .feature-switcher, .project-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
+.project-switch, .feature-switcher a { display: inline-flex; align-items: center; gap: .35rem; border-radius: 10px; padding: .4rem .6rem; font-weight: 700; text-decoration: none; }
+.project-switch[aria-current="page"], .feature-switcher a[aria-current="page"] { color: var(--text); background: var(--pink); }
+.project-heading, .project-navbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .8rem; margin: 1.4rem 0 1rem; }
+.project-heading h1, .project-navbar h1 { font-size: clamp(1.8rem, 5vw, 3rem); }
+.project-heading h1, .project-team h2, .project-card > p { display: flex; align-items: center; gap: .45rem; }
+.project-navbar > div { min-width: 0; }
+.project-navbar > div > a { text-decoration: underline; }
+.project-progress { display: grid; gap: .3rem; min-width: 0; }
+.project-progress progress { width: 100%; --category-color: #bb84bf; }
+.project-progress small { color: var(--muted); }
+.project-search { margin: 1rem 0; }
+.project-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.project-card, .project-member { display: grid; align-content: start; gap: .55rem; min-width: 0; padding: .9rem; border: 1.5px solid var(--line); border-radius: 15px; background: var(--surface); overflow-wrap: anywhere; }
+.project-card { text-decoration: none; box-shadow: 3px 4px 0 #59415321; transition: transform .15s; }
+.project-card:hover { transform: translateY(-2px); border-color: var(--ink); }
+.project-summary { display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--muted); }
+.project-columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(15rem, 1fr); gap: 1rem; align-items: start; }
+.project-task-area, .project-team, .project-connect { display: grid; gap: .8rem; min-width: 0; align-content: start; }
+.project-team { position: sticky; top: 1rem; max-height: calc(100dvh - 2rem); overflow: auto; padding: .25rem; }
+.project-team-assigning { z-index: 21; background: var(--canvas); border-radius: 15px; border: 1px solid var(--line); padding: .75rem; }
+.project-member-target { outline: 2px solid #bb84bf; outline-offset: -2px; background: color-mix(in srgb, #bb84bf 16%, var(--surface)); }
+.project-member-name { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
+.project-member-name :is(img, span) { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; object-fit: cover; background: var(--pink); font-weight: 700; }
+.project-member-name small, .project-assignee { color: var(--muted); }
+.project-member summary { cursor: pointer; font-weight: 700; }
+.project-member ul { list-style: disc inside; }
+.project-code { padding: .35rem .65rem; border-radius: 9px; background: var(--pink); font-size: 1.1rem; letter-spacing: .09em; }
+.project-drag-backdrop { position: fixed; inset: 0; z-index: 20; pointer-events: none; background: #19132250; }
+.project-drag-preview { background: var(--surface); color: var(--text); max-width: min(22rem, 75vw); border: 1.5px solid var(--ink); border-radius: 11px; padding: .55rem .85rem; font-weight: 700; box-shadow: 0 9px 20px #23192b55; overflow-wrap: anywhere; pointer-events: none; }
+.project-assign-select { max-width: 20rem; }
+@media (max-width: 640px) {
+  .project-cards, .project-columns { grid-template-columns: 1fr; }
+  .project-team { position: static; max-height: none; overflow: visible; }
+  .project-team-assigning { position: fixed; right: .5rem; bottom: .5rem; top: auto; width: min(22rem, calc(100vw - 1rem)); max-height: 50dvh; overflow: auto; }
+  .workspace-switcher { gap: .25rem; }
+  .project-switch { padding: .3rem; }
+}

@@ -4,7 +4,7 @@ import { formatTime } from '../../utils/constants';
 import { message, write } from '../../services/api';
 import { Button, ConfirmDialog } from '../common/ui';
 
-export default function NoteCard({ note, color, onDeleted }) {
+export default function NoteCard({ note, color, onDeleted, readOnly = false, notePath }) {
   const [draft, setDraft] = useState({ title: note.title ?? '', content: note.content ?? '' });
   const [updated, setUpdated] = useState(note.updatedAt);
   const [state, setState] = useState('Saved');
@@ -14,7 +14,7 @@ export default function NoteCard({ note, color, onDeleted }) {
   const queue = useRef(Promise.resolve());
   const timer = useRef();
   const deleting = useRef(false);
-  const path = '/notes/' + note._id;
+  const path = notePath ?? '/notes/' + note._id;
 
   function flush() {
     clearTimeout(timer.current);
@@ -52,10 +52,10 @@ export default function NoteCard({ note, color, onDeleted }) {
 
   return <article className="note-card" data-note-color={color}>
     <div className="row-between">
-      <input className="note-title" aria-label="Note title" placeholder="Add title" maxLength={120} value={draft.title} onChange={event => change('title', event)} onBlur={flush}/>
-      <button className="icon-btn" aria-label="Delete note" onClick={() => setConfirm(true)}><Trash2 size={17}/></button>
+      <input className="note-title" aria-label="Note title" placeholder="Add title" maxLength={120} readOnly={readOnly} value={draft.title} onChange={event => change('title', event)} onBlur={flush}/>
+      {!readOnly && <button className="icon-btn" aria-label="Delete note" onClick={() => setConfirm(true)}><Trash2 size={17}/></button>}
     </div>
-    <textarea className="note-content" aria-label="Note content" placeholder="Write a note…" rows={2} maxLength={50000} value={draft.content} onChange={event => change('content', event)} onBlur={flush}/>
+    <textarea className="note-content" aria-label="Note content" placeholder="Write a note…" rows={2} maxLength={50000} readOnly={readOnly} value={draft.content} onChange={event => change('content', event)} onBlur={flush}/>
     <footer className="row-between">
       <div className="note-dates">
         <time className="muted" dateTime={note.createdAt}>{formatTime(note.createdAt)}</time>
