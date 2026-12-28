@@ -8,6 +8,7 @@ import { message } from '../../services/api';
 import { Button, Field, Modal } from '../common/ui';
 import ThemeToggle from '../common/ThemeToggle';
 import InstallButton from '../common/InstallButton';
+import { loadProjectList, prepareProjectLink } from '../../services/projectResources';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -58,7 +59,10 @@ export default function Header({ onAdd, canAdd, workspace = 'notebook' }) {
       <div className="masthead-inner">
         <nav className="workspace-switcher" aria-label="Workspaces">
           <NavLink className="brand" to="/" end><span className="brand-icon"><BookOpen size={23}/></span>TaskNote</NavLink>
-          <NavLink className="project-switch" to="/projects"><FolderKanban size={20} aria-hidden="true"/> Project Manager</NavLink>
+          <NavLink className="project-switch" to="/projects"
+            onPointerEnter={() => workspace !== 'projects' && prepareProjectLink('/projects', user.id, loadProjectList)}
+            onPointerDown={() => workspace !== 'projects' && prepareProjectLink('/projects', user.id, loadProjectList)}
+            onFocus={() => workspace !== 'projects' && prepareProjectLink('/projects', user.id, loadProjectList)}><FolderKanban size={20} aria-hidden="true"/> Project Manager</NavLink>
         </nav>
         <div className="account-bar">
           <ThemeToggle/>

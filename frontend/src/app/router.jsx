@@ -1,14 +1,26 @@
-import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { loadProjectList, loadProjectPage, warmProject } from '../services/projectResources';
 const AuthPage = lazy(() => import('../pages/auth/AuthPage'));
 const Home = lazy(() => import('../pages/Home'));
 
-const Projects = lazy(() => import('../pages/projects/Projects'));
-const ProjectPage = lazy(() => import('../pages/projects/ProjectPage'));
+const Projects = lazy(loadProjectList);
+const ProjectPage = lazy(loadProjectPage);
 
 function Protected({ Workspace = Home, ...props }) {
   const { user, loading } = useAuth();
+  const { projectId } = useParams();
+  const accountId = user?.id;
+  useEffect(() => {
+    if (!loading) return;
+    const load = Workspace === Projects ? loadProjectList : Workspace === ProjectPage ? loadProjectPage : loadHome;
+    load().catch(() => {});
+  }, [Workspace, loading]);
+  useEffect(() => {
+    if (Workspace === Projects) warmProject('/projects', accountId);
+    if (Workspace === ProjectPage) warmProject('/projects/' + projectId, accountId);
+  }, [Workspace, accountId, projectId]);
   if (loading) return <main className="auth-shell" role="status">Opening your notebook…</main>;
   return user ? <Suspense fallback={<main className="auth-shell" role="status">Opening workspace.</main>}><Workspace key={user.id} {...props}/></Suspense> : <Navigate to="/login" replace/>;
 }

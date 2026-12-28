@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { CalendarDays, Check, ChevronDown, GripVertical, NotebookPen, Pencil, RotateCcw, Trash2, UserMinus } from 'lucide-react';
 import { useSortable } from '@dnd-kit/sortable';
 import toast from 'react-hot-toast';
@@ -7,7 +7,8 @@ import { isOverdue } from '../../utils/notebook';
 import { message } from '../../services/api';
 import { ConfirmDialog } from '../common/ui';
 import TaskForm from './TaskForm';
-import TaskNotes from './TaskNotes';
+const loadTaskNotes = () => import('./TaskNotes');
+const TaskNotes = lazy(loadTaskNotes);
 
 export default function TaskItem({ task, archived, canDrag, sorting, onChange, onDelete, onRestore, onNoteCountChange, project }) {
   const [view, setView] = useState(null);
@@ -103,7 +104,7 @@ export default function TaskItem({ task, archived, canDrag, sorting, onChange, o
         </select>
       </label>}
       {view === 'edit' && canEdit && <TaskForm task={task} onSave={onChange} onClose={() => setView('actions')}/>}
-      {notesMounted && <div hidden={view !== 'notes'}><TaskNotes taskId={task._id} projectPath={project?.path} readOnly={!canEdit} onCountChange={onNoteCountChange} onHide={() => setView('actions')}/></div>}
+      {notesMounted && <div hidden={view !== 'notes'}><Suspense fallback={<p className="muted" role="status">Opening notes…</p>}><TaskNotes taskId={task._id} projectPath={project?.path} readOnly={!canEdit} onCountChange={onNoteCountChange} onHide={() => setView('actions')}/></Suspense></div>}
     </div>
     {confirm && <ConfirmDialog title="Delete task?" description="This permanently deletes the task and its notes." onClose={() => setConfirm(false)} onConfirm={onDelete}/>}
   </li>;

@@ -24,11 +24,11 @@ const roleSchema = z.object({ role: z.enum(roles) });
 const projectScope = req => ({ 'members.userId': req.user._id });
 const memberOf = (project, req) => project.members.find(member => String(member.userId) === req.user.id);
 
-function counts(tasks) {
-  const completed = tasks.filter(task => task.status === 'completed').length;
-  const total = tasks.length;
+function progressCount(completed, total) {
   return { completed, total, progress: total ? Math.round(10000 * completed / total) / 100 : 0 };
 }
+
+const counts = tasks => progressCount(tasks.filter(task => task.status === 'completed').length, tasks.length);
 
 function summary(project, stats = counts(project.tasks)) {
   const { _id, name, description, memberCount, deadline } = project;
@@ -39,7 +39,7 @@ function taskView(task) {
   const { _id, title, description, categoryId, status, priority, dueDate, tags, attachments,
     position, assignedTo, submittedAt, createdAt, updatedAt } = task;
   return { _id, title, description, categoryId, status, priority, dueDate, tags, attachments,
-    position, assignedTo, submittedAt, createdAt, updatedAt, noteCount: task.notes.length };
+    position, assignedTo, submittedAt, createdAt, updatedAt, noteCount: task.noteCount ?? task.notes.length };
 }
 
 function memberProgress(project) {
@@ -50,7 +50,7 @@ function memberProgress(project) {
     if (group) group.push(task);
     else assigned.set(task.assignedTo, [task]);
   }
-  return Object.fromEntries(project.members.map(member => [member.id, counts(assigned.get(member.id) ?? [])]));
+  return Object.fromEntries(project.members.map(member => [String(member._id), counts(assigned.get(String(member._id)) ?? [])]));
 }
 
 function taskResult(project, req, task) {
@@ -58,20 +58,20 @@ function taskResult(project, req, task) {
   return { present: () => ({ task: taskView(task), stats: counts(project.tasks), memberStats: memberProgress(project) }) };
 }
 
-async function workspace(project, req) {
+async function workspace(project, req, profiles) {
   const membership = memberOf(project, req);
-  const users = await User.find({ _id: { $in: project.members.map(member => member.userId) } }).select('name avatar').lean();
+  const users = profiles ?? await User.find({ _id: { $in: project.members.map(member => member.userId) } }).select('name avatar').lean();
   const byId = new Map(users.map(user => [String(user._id), user]));
   const tasks = project.tasks.map(taskView);
   const progress = memberProgress(project);
   return {
-    ...summary(project), categories: project.categories, tasks, role: membership.role, myMemberId: membership.id,
+    ...summary(project), categories: project.categories, tasks, role: membership.role, myMemberId: String(membership._id),
     isOwner: String(project.ownerId) === req.user.id,
     ...(membership.role === 'admin' && { code: project.code }),
     members: project.members.map(member => {
       const user = byId.get(String(member.userId));
-      return { _id: member.id, name: user?.name ?? 'Deleted account', avatar: user?.avatar, role: member.role,
-        isOwner: String(member.userId) === String(project.ownerId), stats: progress[member.id] };
+      return { _id: String(member._id), name: user?.name ?? 'Deleted account', avatar: user?.avatar, role: member.role,
+        isOwner: String(member.userId) === String(project.ownerId), stats: progress[String(member._id)] };
     })
   };
 }
@@ -111,11 +111,15 @@ router.get('/', async (req, res) => {
   const projects = await Project.aggregate([
     { $match: projectScope(req) },
     { $sort: { updatedAt: -1 } },
-    { $project: { name: 1, description: 1, memberCount: 1, deadline: 1, joinedCount: { $size: '$members' }, 'tasks.status': 1 } }
+    { $project: { name: 1, description: 1, memberCount: 1, deadline: 1,
+      joinedCount: { $size: '$members' }, taskCount: { $size: '$tasks' },
+      completedCount: { $size: { $filter: { input: '$tasks', as: 'task', cond: { $eq: ['$$task.status', 'completed'] } } } }
+    } }
   ]);
-  res.json(projects.map(project => summary(project)));
+  res.json(projects.map(project => summary(project, progressCount(project.completedCount, project.taskCount))));
 });
 router.post('/', validate(creation), async (req, res) => {
+  await Project.init();
   const project = await Project.create({
     ...req.input.body, ownerId: req.user._id, code: randomBytes(6).toString('hex').toUpperCase(),
     members: [{ userId: req.user._id, role: 'admin' }],
@@ -133,8 +137,18 @@ router.post('/join', rateLimit({ windowMs: 60_000, limit: 20 }), validate(join),
   res.json(await workspace(project, req));
 });
 router.get('/:projectId', async (req, res) => {
-  const project = requireFound(await Project.findOne({ _id: schema.id.parse(req.params.projectId), ...projectScope(req) }));
-  res.json(await workspace(project, req));
+  const projectId = new mongoose.Types.ObjectId(schema.id.parse(req.params.projectId));
+  const [record] = await Project.aggregate([
+    { $match: { _id: projectId, ...projectScope(req) } },
+    { $set: { tasks: { $map: { input: '$tasks', as: 'task', in: {
+      $mergeObjects: ['$$task', { noteCount: { $size: { $ifNull: ['$$task.notes', []] } } }]
+    } } } } },
+    { $unset: 'tasks.notes' },
+    { $lookup: { from: User.collection.name, localField: 'members.userId', foreignField: '_id',
+      pipeline: [{ $project: { name: 1, avatar: 1 } }], as: 'profiles' } }
+  ]);
+  const project = requireFound(record);
+  res.json(await workspace(project, req, project.profiles));
 });
 router.patch('/:projectId', validate(patch(creation)), mutate('admin', (project, req) => {
   project.set(req.input.body);
@@ -251,8 +265,13 @@ router.delete('/:projectId/tasks/:taskId', mutate('admin', (project, req) => {
 }));
 
 router.get('/:projectId/tasks/:taskId/notes', async (req, res) => {
-  const project = requireFound(await Project.findOne({ _id: schema.id.parse(req.params.projectId), ...projectScope(req) }));
-  res.json([...taskIn(project, req.params.taskId).notes].reverse());
+  const projectId = schema.id.parse(req.params.projectId);
+  const taskId = schema.id.parse(req.params.taskId);
+  const project = requireFound(await Project.findOne(
+    { _id: projectId, ...projectScope(req), 'tasks._id': taskId },
+    { tasks: { $elemMatch: { _id: taskId } } }
+  ).lean());
+  res.json(project.tasks[0].notes.reverse());
 });
 router.post('/:projectId/tasks/:taskId/notes', validate(schema.note), mutate('editor', (project, req) => {
   const task = taskIn(project, req.params.taskId);

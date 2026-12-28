@@ -16,7 +16,7 @@ export default async function handler(req, res) {
   }
   res.setHeader('Cache-Control', 'private, no-store');
   try {
-    await connectDatabase();
+    await connectDatabase({ waitForIndexes: false });
   } catch (error) {
     console.error('TaskNote database unavailable', error.name);
     res.writeHead(503, { 'Content-Type': 'application/json' });

@@ -152,8 +152,12 @@ export async function deleteTask(userId, id) {
   await Note.deleteMany({ userId, taskId: id });
 }
 export async function listNotes(userId, taskId) {
-  await getTask(userId, taskId);
-  return Note.find({ userId, taskId }).sort({ createdAt: -1 });
+  const [task, notes] = await Promise.all([
+    Task.exists({ _id: taskId, userId }),
+    Note.find({ userId, taskId }).sort({ createdAt: -1 }).lean()
+  ]);
+  requireFound(task);
+  return notes;
 }
 export async function createNote(userId, taskId, fields) {
   await getTask(userId, taskId);

@@ -24,7 +24,7 @@ task.index({ userId: 1, categoryId: 1 });
 task.index({ userId: 1, dueDate: 1 });
 task.index({ userId: 1, position: 1, _id: 1 });
 const note = new Schema({ userId: ref('User'), taskId: ref('Task'), title: String, content: String }, timestamps);
-note.index({ userId: 1, taskId: 1 });
+note.index({ userId: 1, taskId: 1, createdAt: -1 });
 const session = new Schema({
   userId: ref('User'), tokenHash: { type: String, unique: true, required: true },
   expiresAt: { type: Date, expires: 0, required: true }, sessionVersion: Number

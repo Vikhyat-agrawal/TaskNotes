@@ -15,12 +15,14 @@ const fallbackPassword = '$2b$12$dd7VxXZO306YPGQh4QAnBOIruZXCmbf7.DJi5tsZNINLDbe
 
 async function issue(user) {
   const refreshToken = randomToken();
+  await RefreshToken.init();
   await RefreshToken.create({ userId: user.id, tokenHash: hash(refreshToken), expiresAt: new Date(Date.now() + refreshAge), sessionVersion: user.sessionVersion });
   const accessToken = jwt.sign({ sub: user.id, version: user.sessionVersion }, config.secret, { algorithm: 'HS256', expiresIn: '15m', issuer: 'tasknote' });
   return { accessToken, refreshToken, user: publicUser(user) };
 }
 export async function signup({ password, ...fields }) {
-  return issue(await User.create({ ...fields, password: await bcrypt.hash(password, 12) }));
+  const [hashedPassword] = await Promise.all([bcrypt.hash(password, 12), User.init()]);
+  return issue(await User.create({ ...fields, password: hashedPassword }));
 }
 export async function login({ email, password }) {
   const user = await User.findOne({ email }).select('+password');

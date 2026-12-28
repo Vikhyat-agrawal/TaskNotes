@@ -10,7 +10,9 @@ import Header from '../../components/layout/Header';
 import { Button, ConfirmDialog, Empty, Modal, Result } from '../../components/common/ui';
 import CategoryCard from '../../components/category/CategoryCard';
 import CategoryForm from '../../components/category/CategoryForm';
-import { get, write, message } from '../../services/api';
+import { write, message } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import { invalidateProjectPreloads, loadProjectList, prepareProjectLink, readProject } from '../../services/projectResources';
 import { orderTasks } from '../../utils/notebook';
 import { statusLabels } from '../../utils/constants';
 import { ProjectForm, ProjectProgress } from './Projects';
@@ -122,6 +124,7 @@ function Connect({ project, onRole, onRemove }) {
 
 export default function ProjectPage({ connecting = false }) {
   const { projectId } = useParams();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const path = '/projects/' + projectId;
   const [resource, setResource] = useState({ loading: true });
@@ -140,14 +143,15 @@ export default function ProjectPage({ connecting = false }) {
 
   useEffect(() => {
     let current = true;
-    get(path).then(data => { if (current) setResource({ data }); },
+    readProject(path, user.id).then(data => { if (current) setResource({ data }); },
       error => { if (current) setResource({ error: message(error) }); });
     return () => { current = false; };
-  }, [path, revision]);
+  }, [path, revision, user.id]);
 
   function save(method, endpoint, body, compact = false) {
     const operation = queue.current.then(async () => {
       const data = await write(method, path + endpoint + (compact ? '?compact=1' : ''), body);
+      invalidateProjectPreloads();
       if (compact) {
         setResource(previous => ({ data: {
           ...previous.data, stats: data.stats,
@@ -249,7 +253,10 @@ export default function ProjectPage({ connecting = false }) {
 
     return <>
       <div className="project-navbar">
-        <div><Link className="button secondary project-back" to="/projects"><ArrowLeft size={17} aria-hidden="true"/> Back</Link><h1>{project.name}</h1></div>
+        <div><Link className="button secondary project-back" to="/projects"
+          onPointerEnter={() => prepareProjectLink('/projects', user.id, loadProjectList)}
+          onPointerDown={() => prepareProjectLink('/projects', user.id, loadProjectList)}
+          onFocus={() => prepareProjectLink('/projects', user.id, loadProjectList)}><ArrowLeft size={17} aria-hidden="true"/> Back</Link><h1>{project.name}</h1></div>
         <nav className="feature-switcher" aria-label="Project sections">
           <NavLink end to={path}>Tasks</NavLink><NavLink to={path + '/connect'}>Connect</NavLink>
           <button type="button" className="text-button" onClick={() => setProfileId(project.myMemberId)}>My project profile</button>
@@ -306,6 +313,7 @@ export default function ProjectPage({ connecting = false }) {
         onClose={() => setProjectAction(null)} onConfirm={async () => {
           await queue.current;
           await write('delete', path);
+          invalidateProjectPreloads();
           toast.success('Project deleted');
           navigate('/projects', { replace: true });
         }}/>}

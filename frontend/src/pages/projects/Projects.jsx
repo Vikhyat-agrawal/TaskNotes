@@ -3,7 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { FolderKanban, Plus, Search, Users } from 'lucide-react';
 import Header from '../../components/layout/Header';
 import { Button, Empty, Field, Modal, Result } from '../../components/common/ui';
-import { get, message, write } from '../../services/api';
+import { message, write } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import { invalidateProjectPreloads, loadProjectPage, prepareProjectLink, readProject } from '../../services/projectResources';
 
 export function ProjectProgress({ stats, label }) {
   return <div className="project-progress">
@@ -40,6 +42,7 @@ export function ProjectForm({ joining, project, onCancel, onSave }) {
 
 export default function Projects() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [resource, setResource] = useState({ loading: true });
   const [query, setQuery] = useState('');
   const [modal, setModal] = useState(null);
@@ -47,10 +50,10 @@ export default function Projects() {
 
   useEffect(() => {
     let current = true;
-    get('/projects').then(data => { if (current) setResource({ data }); },
+    readProject('/projects', user.id).then(data => { if (current) setResource({ data }); },
       error => { if (current) setResource({ error: message(error) }); });
     return () => { current = false; };
-  }, [revision]);
+  }, [revision, user.id]);
 
   const totals = (resource.data ?? []).reduce((total, { stats }) => ({
     completed: total.completed + stats.completed, total: total.total + stats.total
@@ -72,7 +75,10 @@ export default function Projects() {
       {projects => {
         const term = query.trim().toLowerCase();
         const shown = projects.filter(project => [project.name, project.description].some(value => value?.toLowerCase().includes(term)));
-        return shown.length ? <div className="project-cards">{shown.map(project => <Link className="project-card" key={project._id} to={'/projects/' + project._id}>
+        return shown.length ? <div className="project-cards">{shown.map(project => <Link className="project-card" key={project._id} to={'/projects/' + project._id}
+          onPointerEnter={() => prepareProjectLink('/projects/' + project._id, user.id, loadProjectPage)}
+          onPointerDown={() => prepareProjectLink('/projects/' + project._id, user.id, loadProjectPage)}
+          onFocus={() => prepareProjectLink('/projects/' + project._id, user.id, loadProjectPage)}>
           <h2>{project.name}</h2>
           {project.description && <p className="project-summary">{project.description}</p>}
           <p><Users size={16} aria-hidden="true"/> {project.joinedCount} joined · {project.memberCount} planned</p>
@@ -84,6 +90,7 @@ export default function Projects() {
     {modal && <Modal title={modal === 'join' ? 'Join project' : 'Add project'} onClose={() => setModal(null)}>
       <ProjectForm joining={modal === 'join'} onCancel={() => setModal(null)} onSave={async fields => {
         const project = await write('post', modal === 'join' ? '/projects/join' : '/projects', fields);
+        invalidateProjectPreloads();
         setModal(null);
         if (modal === 'join') navigate('/projects/' + project._id);
         else setResource(previous => ({ data: [project, ...(previous.data ?? [])] }));
