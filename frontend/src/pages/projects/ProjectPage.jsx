@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useParams } from 'react-router-dom';
-import { Copy, Plus, Users } from 'lucide-react';
+import { Check, Copy, Plus, UserMinus, Users } from 'lucide-react';
 import { DndContext, DragOverlay, KeyboardSensor, MeasuringStrategy, PointerSensor, closestCenter,
   pointerWithin, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
 import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
@@ -32,28 +32,53 @@ function MemberIdentity({ member, onProfile }) {
   </div>;
 }
 
-function MemberProfile({ member, tasks, categories, onClose }) {
+function AssignedTasks({ tasks, categories, onUnassign, onSubmit, busy }) {
+  const [submitting, setSubmitting] = useState(null);
+  if (!tasks.length) return <p className="muted">No assigned tasks yet.</p>;
+  return <ul className={'project-assigned-list' + (onSubmit ? ' project-assigned-list-checkable' : '')}>{tasks.map(task => <li key={task._id}>
+    {onSubmit && <label className="task-check">
+      <input type="checkbox" aria-label={'Submit ' + task.title + ' for approval'}
+        checked={Boolean(task.submittedAt) || task.status === 'completed'}
+        disabled={busy || Boolean(submitting) || Boolean(task.submittedAt) || task.status === 'completed'}
+        onChange={async () => {
+          setSubmitting(task._id);
+          try { await onSubmit(task._id); toast.success('Task sent for approval'); }
+          catch (error) { toast.error(message(error)); }
+          finally { setSubmitting(null); }
+        }}/><span aria-hidden="true"><Check size={16} strokeWidth={3}/></span>
+    </label>}
+    <div className="project-assigned-info">
+      <strong>{task.title}</strong>
+      <small>{categories.find(category => category._id === task.categoryId)?.name ?? 'Category'}</small>
+    </div>
+    <span className={'project-task-status status-' + (task.submittedAt ? 'review' : task.status)}>{task.submittedAt ? 'Awaiting approval' : statusLabels[task.status]}</span>
+    {onUnassign && <button className="icon-btn project-unassign" type="button" disabled={busy}
+      title="Unassign task" aria-label={'Unassign ' + task.title} onClick={() => onUnassign(task._id)}>
+      <UserMinus size={16} aria-hidden="true"/>
+    </button>}
+  </li>)}</ul>;
+}
+
+function MemberProfile({ member, tasks, categories, onClose, onUnassign, busy }) {
   return <Modal title="Project profile" onClose={onClose}>
     <div className="project-profile">
       <MemberIdentity member={member}/>
       <ProjectProgress label="Assigned task progress" stats={member.stats}/>
       <h3>Assigned tasks</h3>
-      {tasks.length ? <ul className="project-profile-tasks">{tasks.map(task => <li key={task._id}>
-        <strong>{task.title}</strong>
-        <span>{categories.find(category => category._id === task.categoryId)?.name ?? 'Category'} · {statusLabels[task.status]}</span>
-      </li>)}</ul> : <Empty text="No tasks assigned yet."/>}
+      <AssignedTasks tasks={tasks} categories={categories} onUnassign={onUnassign} busy={busy}/>
     </div>
   </Modal>;
 }
 
-function MemberCard({ member, tasks, assigning, canAdmin, onProfile }) {
+function MemberCard({ member, tasks, categories, assigning, canAdmin, onProfile, onUnassign, onSubmit, busy }) {
+  const [showAll, setShowAll] = useState(false);
   const { setNodeRef, isOver } = useDroppable({ id: memberPrefix + member._id, disabled: !canAdmin });
   return <article ref={setNodeRef} className={'project-member' + (assigning && isOver ? ' project-member-target' : '')}>
     <MemberIdentity member={member} onProfile={assigning ? undefined : onProfile}/>
     <ProjectProgress label={member.name + ' progress'} stats={member.stats}/>
-    <details><summary>Assigned tasks ({tasks.length})</summary>
-      {tasks.length ? <ul>{tasks.map(task => <li key={task._id}>{task.title} · {statusLabels[task.status]}</li>)}</ul> : <p>No assigned tasks yet.</p>}
-    </details>
+    <AssignedTasks tasks={showAll ? tasks : tasks.slice(0, 3)} categories={categories} onUnassign={onUnassign} onSubmit={onSubmit} busy={busy || assigning}/>
+    {tasks.length > 3 && <button className="text-button project-view-all" type="button" disabled={assigning}
+      aria-expanded={showAll} onClick={() => setShowAll(value => !value)}>{showAll ? 'Show fewer tasks' : 'View all ' + tasks.length + ' tasks'}</button>}
   </article>;
 }
 
@@ -133,6 +158,15 @@ export default function ProjectPage({ connecting = false }) {
     finally { setAssignment(null); }
   }
 
+  async function unassign(id) {
+    try {
+      await assign(id, null);
+      toast.success('Task unassigned');
+    } catch (error) {
+      toast.error(message(error));
+    }
+  }
+
   const actions = {
     saveCategory: (id, fields) => save(id ? 'patch' : 'post', id ? '/categories/' + id : '/categories', fields),
     deleteCategory: id => save('delete', '/categories/' + id),
@@ -149,10 +183,22 @@ export default function ProjectPage({ connecting = false }) {
   function show(project) {
     const canAdmin = project.role === 'admin';
     const canEdit = project.role !== 'view';
-    const tasks = assignment ? project.tasks.map(task => task._id === assignment.id ? { ...task, assignedTo: assignment.assignedTo } : task) : project.tasks;
+    const tasks = assignment ? project.tasks.map(task => task._id === assignment.id ? { ...task, assignedTo: assignment.assignedTo, submittedAt: task.assignedTo === assignment.assignedTo ? task.submittedAt : null } : task) : project.tasks;
     const memberNames = Object.fromEntries(project.members.map(member => [member._id, member.name]));
-    const taskOptions = { path, members: project.members, memberNames, canEdit, canAdmin, assigning: Boolean(assignment), onAssign: assign, onMemberProfile: setProfileId };
-    const profile = project.members.find(member => member._id === profileId);
+    const taskOptions = { path, members: project.members, memberNames, canEdit, canAdmin, assigning: Boolean(assignment), onAssign: assign, onUnassign: unassign, onMemberProfile: setProfileId,
+      onReview: (id, approved) => save('patch', '/tasks/' + id + '/review', { approved })
+    };
+    function assignedWork(member) {
+      const assigned = tasks.filter(task => task.assignedTo === member._id)
+        .sort((a, b) => Number(a.status === 'completed') - Number(b.status === 'completed'));
+      if (!assignment) return { member, tasks: assigned };
+      const completed = assigned.filter(task => task.status === 'completed').length;
+      const total = assigned.length;
+      return { member: { ...member, stats: { completed, total, progress: total ? Math.round(10000 * completed / total) / 100 : 0 } }, tasks: assigned };
+    }
+
+    const selectedMember = project.members.find(member => member._id === profileId);
+    const profile = selectedMember && assignedWork(selectedMember);
     const activeTask = tasks.find(task => task._id === dragging);
     const categories = project.categories.filter(category => category.archived === archived);
 
@@ -189,6 +235,11 @@ export default function ProjectPage({ connecting = false }) {
           <button type="button" className="text-button" onClick={() => setProfileId(project.myMemberId)}>My project profile</button>
         </nav>
       </div>
+      {!connecting && <div className="project-overview-strip">
+        <ProjectProgress label="Project progress" stats={project.stats}/>
+        <div><strong>{tasks.filter(task => !task.assignedTo).length}</strong><span>Unassigned</span></div>
+        <div><strong>{project.joinedCount}</strong><span>Team members</span></div>
+      </div>}
       {connecting ? <Connect project={project} onRole={(id, role) => save('patch', '/members/' + id, { role })} onRemove={id => save('delete', '/members/' + id)}/> :
         <DndContext sensors={sensors} collisionDetection={memberTargets} measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
           onDragStart={({ active }) => setDragging(active.id)} onDragCancel={() => setDragging(null)} onDragEnd={drop}>
@@ -208,20 +259,18 @@ export default function ProjectPage({ connecting = false }) {
             <aside className={'project-team' + (activeTask ? ' project-team-assigning' : '')} aria-label="Team assignment">
               <h2><Users size={21} aria-hidden="true"/> {activeTask ? 'Drop on a team member' : 'Team assignment'}</h2>
               {activeTask && <p>Drop the task back in its category to reorder it.</p>}
-              {project.members.map(member => {
-                const assigned = tasks.filter(task => task.assignedTo === member._id);
-                const completed = assigned.filter(task => task.status === 'completed').length;
-                const current = assignment ? { ...member, stats: { completed, total: assigned.length,
-                  progress: assigned.length ? Math.round(10000 * completed / assigned.length) / 100 : 0 } } : member;
-                return <MemberCard key={member._id} member={current} tasks={assigned} assigning={Boolean(activeTask)} canAdmin={canAdmin} onProfile={() => setProfileId(member._id)}/>;
-              })}
+              {project.members.map(member => <MemberCard key={member._id} {...assignedWork(member)}
+                categories={project.categories} assigning={Boolean(activeTask)} canAdmin={canAdmin}
+                onProfile={() => setProfileId(member._id)}
+                onSubmit={member._id === project.myMemberId ? id => save('post', '/tasks/' + id + '/submit') : undefined}
+                onUnassign={canAdmin ? unassign : undefined} busy={Boolean(assignment)}/>)}
             </aside>
           </div>
           {createPortal(<DragOverlay zIndex={30} dropAnimation={null}>
             {activeTask && <div className="project-drag-preview">{activeTask.title}</div>}
           </DragOverlay>, document.body)}
         </DndContext>}
-      {profile && <MemberProfile member={profile} tasks={tasks.filter(task => task.assignedTo === profile._id)}
+      {profile && <MemberProfile {...profile} onUnassign={canAdmin ? unassign : undefined} busy={Boolean(assignment)}
         categories={project.categories} onClose={() => setProfileId(null)}/>}
       {creating && canAdmin && <CategoryForm onClose={() => setCreating(false)} onSave={async fields => {
         await actions.saveCategory(null, fields); setArchived(false);

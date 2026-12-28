@@ -336,6 +336,47 @@ dialog > header { display: flex; align-items: center; justify-content: space-bet
 .project-profile { display: grid; gap: .8rem; }
 .project-profile-link, button.project-assignee { text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .project-profile-link { text-align: start; font-size: 1.1rem; font-weight: 700; }
-.project-profile-tasks { display: grid; gap: .45rem; }
-.project-profile-tasks li { display: grid; gap: .15rem; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: 9px; overflow-wrap: anywhere; }
-.project-profile-tasks li span { color: var(--muted); }
+
+.project-overview-strip {
+  display: grid; grid-template-columns: minmax(10rem, 2fr) repeat(2, minmax(5rem, 1fr)); gap: 1rem;
+  align-items: center; margin-bottom: 1.15rem; padding: .75rem 1rem; border: 1px solid var(--line);
+  border-radius: 15px; background: var(--surface);
+}
+.project-overview-strip > div:not(.project-progress) { display: grid; justify-items: start; gap: .15rem; }
+.project-overview-strip > div:not(.project-progress) strong { font-size: 1.25rem; }
+.project-overview-strip > div:not(.project-progress) span { color: var(--muted); font-size: .85rem; }
+.project-columns { grid-template-columns: minmax(0, 2fr) minmax(17rem, 1fr); }
+.project-team { scrollbar-width: thin; }
+.project-team .project-member { border-inline-start: 3px solid #bb84bf; }
+.project-assigned-list { display: grid; gap: .15rem; border-top: 1px solid var(--line); }
+.project-member .project-assigned-list { list-style: none; }
+.project-assigned-list li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: .35rem;
+  padding: .4rem 0; border-bottom: 1px dashed var(--line); overflow-wrap: anywhere;
+}
+.project-assigned-info { display: grid; min-width: 0; }
+.project-assigned-info small { color: var(--muted); font-size: .75rem; }
+.project-task-status { border-radius: 999px; background: var(--canvas); padding: .18rem .4rem; font-size: .75rem; }
+.project-task-status.status-progress { background: var(--blue); }
+.project-task-status.status-completed { background: var(--green); }
+.project-assignment-chip { display: inline-flex; align-items: center; min-width: 0; border-radius: 10px; background: var(--canvas); }
+.project-assignment-chip .text-button { font-size: .85rem; text-align: start; }
+.project-unassign { width: 32px; height: 32px; }
+.project-unassign:hover:not(:disabled) { background: var(--pink); }
+.project-view-all { justify-self: start; color: var(--muted); text-decoration: underline; }
+@media (max-width: 640px) {
+  .project-columns { grid-template-columns: 1fr; }
+  .project-overview-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+  .project-overview-strip .project-progress { grid-column: 1 / -1; }
+}
+.project-assignment-chip .project-assignee { max-width: 8rem; }
+.task-labels:has(.project-assignment-chip) { flex-wrap: wrap; }
+
+.project-task-status.status-review { background: var(--yellow); font-weight: 700; }
+.project-review-action { background: var(--green); }
+
+.project-assigned-list-checkable li { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+@container (max-width: 26rem) {
+  .task-row.project-assigned-row { grid-template-columns: auto minmax(0, 1fr); }
+  .task-row.project-assigned-row:not(:has(.drag-handle)) { grid-template-columns: minmax(0, 1fr); }
+}

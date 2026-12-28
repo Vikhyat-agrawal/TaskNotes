@@ -131,7 +131,11 @@ router.delete('/:projectId/members/:memberId', mutate('admin', (project, req) =>
       (member.role === 'admin' && req.user.id !== String(project.ownerId))) {
     throw new ApiError(403, 'This member cannot be removed by your role.');
   }
-  for (const task of project.tasks) if (task.assignedTo === member.id) task.assignedTo = null;
+  for (const task of project.tasks) {
+    if (task.assignedTo !== member.id) continue;
+    task.assignedTo = null;
+    task.submittedAt = null;
+  }
   member.deleteOne();
 }));
 
@@ -180,13 +184,31 @@ router.patch('/:projectId/tasks/:taskId', validate(patch(schema.task.omit({ cate
   if (categoryIn(project, task.categoryId).archived && req.input.body.status && req.input.body.status !== 'completed') {
     throw new ApiError(409, 'Restore the category before reopening its tasks.');
   }
+  const status = req.input.body.status;
+  if (status && status !== task.status && (task.submittedAt || (task.assignedTo && status === 'completed'))) {
+    throw new ApiError(409, 'Assigned tasks must go through completion review.');
+  }
   task.set(req.input.body);
 }));
 router.patch('/:projectId/tasks/:taskId/assignment', validate(z.object({ assignedTo: schema.id.nullable() })), mutate('admin', (project, req) => {
   const task = taskIn(project, req.params.taskId);
   const id = req.input.body.assignedTo;
   if (id && !project.members.id(id)) throw new ApiError(400, 'Choose a member of this project.');
-  task.assignedTo = id ? project.members.id(id).id : null;
+  const assignedTo = id ? project.members.id(id).id : null;
+  if (task.assignedTo !== assignedTo) task.submittedAt = null;
+  task.assignedTo = assignedTo;
+}));
+router.post('/:projectId/tasks/:taskId/submit', mutate('view', (project, req) => {
+  const task = taskIn(project, req.params.taskId);
+  if (task.assignedTo !== memberOf(project, req).id) throw new ApiError(403, 'Only the assigned member can submit this task.');
+  if (task.status === 'completed' || categoryIn(project, task.categoryId).archived) throw new ApiError(409, 'This task is already closed.');
+  task.submittedAt ??= new Date();
+}));
+router.patch('/:projectId/tasks/:taskId/review', validate(z.object({ approved: z.boolean() })), mutate('admin', (project, req) => {
+  const task = taskIn(project, req.params.taskId);
+  if (!task.assignedTo || !task.submittedAt) throw new ApiError(409, 'This task is not awaiting approval.');
+  task.status = req.input.body.approved ? 'completed' : 'progress';
+  task.submittedAt = null;
 }));
 router.delete('/:projectId/tasks/:taskId', mutate('admin', (project, req) => {
   const task = taskIn(project, req.params.taskId);

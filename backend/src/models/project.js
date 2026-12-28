@@ -14,7 +14,7 @@ const note = entry({ title: String, content: String });
 const task = entry({
   categoryId: String, title: String, description: String, status: String, priority: String,
   dueDate: Date, tags: [String], attachments: [new Schema({ name: String, url: String })],
-  position: Number, assignedTo: { type: String, default: null }, notes: [note]
+  position: Number, submittedAt: Date, assignedTo: { type: String, default: null }, notes: [note]
 });
 const project = new Schema({
   name: { type: String, required: true }, description: String, memberCount: Number, deadline: String,
