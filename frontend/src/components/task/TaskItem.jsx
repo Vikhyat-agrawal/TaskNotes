@@ -37,7 +37,10 @@ export default function TaskItem({ task, archived, canDrag, sorting, onChange, o
       </label>
       <button className="task-name" type="button" aria-expanded={view !== null} aria-controls={'task-' + task._id} onClick={() => setView(current => current === 'actions' ? null : 'actions')}><span title={task.title}>{task.title}</span><ChevronDown size={15}/></button>
       <div className="task-labels">
-        {project && <span className="project-assignee">{project.memberNames[task.assignedTo] ?? 'Unassigned'}</span>}
+        {project && (project.memberNames[task.assignedTo] ? <button type="button" className="text-button project-assignee"
+          aria-label={'View ' + project.memberNames[task.assignedTo] + '’s project profile'}
+          onClick={() => project.onMemberProfile(task.assignedTo)}>{project.memberNames[task.assignedTo]}</button>
+          : <span className="project-assignee">Unassigned</span>)}
         {task.noteCount > 0 && <button className="note-indicator" type="button" aria-expanded={view === 'notes'} aria-label={task.noteCount + (task.noteCount === 1 ? ' note for ' : ' notes for ') + task.title} onClick={() => {
           setNotesMounted(true);
           setView(current => current === 'notes' ? null : 'notes');

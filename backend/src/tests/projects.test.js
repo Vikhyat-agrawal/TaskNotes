@@ -34,6 +34,7 @@ test('project joining, roles, task assignment, notes and progress', { skip: !pro
     assert.equal(joined.code, undefined);
     assert.equal(joined.joinedCount, 2);
     const member = joined.members.find(item => item.name === 'teammate');
+    assert.equal(joined.myMemberId, member._id);
     const repeated = await http.post(root + '/join').set(teammate).send({ code: project.code }).expect(200);
     assert.equal(repeated.body.joinedCount, 2);
     await http.post(path + '/tasks').set(teammate).send({ title: 'Forbidden', categoryId }).expect(403);

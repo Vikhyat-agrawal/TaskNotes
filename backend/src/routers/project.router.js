@@ -44,7 +44,7 @@ async function workspace(project, req) {
     return { ...item, noteCount: notes.length };
   });
   return {
-    ...summary(project), categories: project.categories, tasks, role: membership.role,
+    ...summary(project), categories: project.categories, tasks, role: membership.role, myMemberId: membership.id,
     isOwner: String(project.ownerId) === req.user.id,
     ...(membership.role === 'admin' && { code: project.code }),
     members: project.members.map(member => {
