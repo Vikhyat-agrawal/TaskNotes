@@ -1,7 +1,9 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useDroppable, useDndMonitor, useSensor, useSensors } from '@dnd-kit/core';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, useDroppable, useDndMonitor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { GripVertical } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { icons } from '../../utils/notebook';
 
 const stackId = 'category-stack';
 
@@ -21,8 +23,11 @@ function categoryColumn(layout, id, index, count) {
 function CategoryStack({ stackRef, enabled, children }) {
   const { setNodeRef } = useDroppable({ id: stackId, disabled: !enabled });
   const [marker, setMarker] = useState(null);
+  const attachStack = useCallback(node => { stackRef.current = node; setNodeRef(node); }, [stackRef, setNodeRef]);
   function updateMarker({ collisions }) {
-    setMarker(collisions?.[0]?.data?.marker ?? null);
+    const next = collisions?.[0]?.data?.marker ?? null;
+    setMarker(previous => previous && next && previous.left === next.left &&
+      previous.top === next.top && previous.width === next.width ? previous : next);
   }
   useDndMonitor({
     onDragMove: updateMarker,
@@ -30,10 +35,12 @@ function CategoryStack({ stackRef, enabled, children }) {
     onDragEnd: () => setMarker(null),
     onDragCancel: () => setMarker(null)
   });
-  return <div ref={node => { stackRef.current = node; setNodeRef(node); }} className="category-stack">
+  return <div ref={attachStack} className="category-stack">
     {children}
     {marker && <div className="category-insertion-marker" aria-hidden="true"
-      style={{ left: marker.left, top: marker.top, width: marker.width }}/>}
+      style={{ '--drop-x': marker.left + 'px', '--drop-y': marker.top + 'px', width: marker.width }}>
+      <span>Drop here</span>
+    </div>}
   </div>;
 }
 
@@ -68,6 +75,7 @@ export default function CategoryGrid({ cards, enabled, saving, onReorder, render
     useSensor(KeyboardSensor, { coordinateGetter: keyboardCategoryCoordinates })
   );
   const storageKey = 'tasknote-category-columns:' + accountId;
+  const [draggingId, setDraggingId] = useState(null);
   const [layout, setLayout] = useState(() => readColumns(storageKey));
   const stackRef = useRef(null);
   const geometry = useRef({ columns: 1, gap: 0 });
@@ -103,6 +111,7 @@ export default function CategoryGrid({ cards, enabled, saving, onReorder, render
   }, [cards, layout]);
 
   const ids = cards.map(({ category }) => category._id);
+  const draggedCard = cards.find(card => card.category._id === draggingId);
 
   function collisionDetection(args) {
     const { pointerCoordinates: pointer, droppableRects, droppableContainers, active } = args;
@@ -138,6 +147,7 @@ export default function CategoryGrid({ cards, enabled, saving, onReorder, render
   }
 
   async function moveCategory({ active, over, collisions }) {
+    setDraggingId(null);
     if (!enabled || saving || !over || active.id === over.id) return;
     const from = ids.indexOf(active.id);
     const to = ids.indexOf(over.id);
@@ -181,7 +191,8 @@ export default function CategoryGrid({ cards, enabled, saving, onReorder, render
     }
   }
 
-  return <DndContext sensors={sensors} collisionDetection={collisionDetection} onDragEnd={moveCategory}>
+  return <DndContext sensors={sensors} collisionDetection={collisionDetection}
+    onDragStart={({ active }) => setDraggingId(active.id)} onDragCancel={() => setDraggingId(null)} onDragEnd={moveCategory}>
     <SortableContext items={ids} strategy={keepCardsInPlace}>
       <CategoryStack stackRef={stackRef} enabled={enabled && !saving}>
         {cards.map(card => <SortableCategory key={card.category._id} category={card.category} enabled={enabled} saving={saving}>
@@ -189,5 +200,13 @@ export default function CategoryGrid({ cards, enabled, saving, onReorder, render
         </SortableCategory>)}
       </CategoryStack>
     </SortableContext>
+    {createPortal(<DragOverlay zIndex={30} dropAnimation={null}>
+      {draggedCard && <div className="category-drag-preview" aria-hidden="true"
+        style={{ '--category-color': draggedCard.category.color }}>
+        <GripVertical size={18}/>
+        <span className="emoji-sticker">{icons[draggedCard.category.icon] || icons.folder}</span>
+        <div><strong>{draggedCard.category.name}</strong><small>{draggedCard.allTasks.length} {draggedCard.allTasks.length === 1 ? 'task' : 'tasks'}</small></div>
+      </div>}
+    </DragOverlay>, document.body)}
   </DndContext>;
 }
