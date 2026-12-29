@@ -276,8 +276,9 @@ export default function ProjectPage({ connecting = false }) {
           onDragStart={({ active }) => setDragging(active.id)} onDragCancel={() => setDragging(null)} onDragEnd={drop}>
           {activeTask && <div className="project-drag-backdrop" aria-hidden="true"/>}
           <div className="project-columns">
-            <section className="project-task-area" aria-label="Task categories">
+            <section id="project-tasks" className="project-task-area" aria-label="Task categories">
               <div className="project-controls">
+                <a className="button secondary project-mobile-jump" href="#project-team"><Users size={17} aria-hidden="true"/> Team</a>
                 {canAdmin && <Button onClick={() => setCreating(true)}><Plus size={17}/> Add category</Button>}
                 <Button variant="secondary" onClick={() => setArchived(value => !value)}>{archived ? 'Active categories' : 'Archived categories'}</Button>
               </div>
@@ -287,8 +288,11 @@ export default function ProjectPage({ connecting = false }) {
                   history={archived} canDrag={canAdmin && !assignment} actions={actions} project={taskOptions}/>;
               }) : <Empty text={archived ? 'No archived categories.' : 'No active categories.'}/>}
             </section>
-            <aside className={'project-team' + (activeTask ? ' project-team-assigning' : '')} aria-label="Team assignment">
-              <h2><Users size={21} aria-hidden="true"/> {activeTask ? 'Drop on a team member' : 'Team assignment'}</h2>
+            <aside id="project-team" className={'project-team' + (activeTask ? ' project-team-assigning' : '')} aria-label="Team assignment">
+              <div className="project-team-heading">
+                <h2><Users size={21} aria-hidden="true"/> {activeTask ? 'Drop on a team member' : 'Team assignment'}</h2>
+                {!activeTask && <a className="text-button project-mobile-jump" href="#project-tasks">Back to tasks</a>}
+              </div>
               {activeTask && <p>Drop the task back in its category to reorder it.</p>}
               {project.members.map(member => <MemberCard key={member._id} {...assignedWork(member)}
                 categories={project.categories} assigning={Boolean(activeTask)} canAdmin={canAdmin}

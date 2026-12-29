@@ -387,3 +387,80 @@ dialog > header { display: flex; align-items: center; justify-content: space-bet
 
 .task-pending-save { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .65rem .4rem; }
 .task-pending-save small { color: var(--muted); }
+
+.project-mobile-jump { display: none; }
+.project-team-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .35rem; }
+
+@media (max-width: 640px) {
+  .notebook {
+    padding-inline: max(.85rem, env(safe-area-inset-left)) max(.85rem, env(safe-area-inset-right));
+    padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+  }
+  .masthead-inner { padding-top: env(safe-area-inset-top); }
+  .project-mobile-jump { display: inline-flex; }
+  :is(#project-tasks, #project-team) { scroll-margin-top: calc(.75rem + env(safe-area-inset-top)); }
+  .project-team-assigning {
+    bottom: max(.5rem, env(safe-area-inset-bottom));
+    right: max(.5rem, env(safe-area-inset-right));
+    overscroll-behavior: contain;
+  }
+  .project-navbar { align-items: flex-start; }
+  .project-navbar .feature-switcher { width: 100%; }
+  .project-navbar .feature-switcher :is(a, button), .project-mobile-jump { min-height: 44px; }
+  .project-card:active { transform: translateY(1px); }
+  .project-controls > .button { white-space: normal; }
+  .project-assigned-list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .project-assigned-list-checkable li { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .project-assigned-list-checkable .project-assigned-info { grid-column: 2; }
+  .project-assigned-list .project-task-status { grid-column: 1; justify-self: start; grid-row: 2; }
+  .project-assigned-list-checkable .project-task-status { grid-column: 2; }
+  .project-assigned-list .project-unassign { grid-column: -2 / -1; grid-row: 1; }
+}
+
+@media (max-width: 540px) {
+  .masthead-inner {
+    display: grid;
+    grid-template: "brand account" auto "workspace workspace" auto / minmax(0, 1fr) auto;
+    column-gap: .45rem;
+    row-gap: .15rem;
+    padding-bottom: .4rem;
+  }
+  .workspace-switcher { display: contents; }
+  .masthead .brand { grid-area: brand; min-height: 48px; font-size: 1.35rem; gap: .4rem; }
+  .masthead .brand-icon { flex: 0 0 auto; width: 36px; height: 34px; }
+  .account-bar { grid-area: account; }
+  .project-switch { grid-area: workspace; min-height: 44px; justify-self: start; padding-inline: .55rem; }
+  .account-bar :is(.icon-btn, .profile-button), .password-toggle, dialog > header .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .account-bar .profile-button { padding: 0; }
+  .greeting { align-items: flex-start; gap: .75rem; padding-block: 1rem; }
+  .greeting h1 { font-size: clamp(2rem, 10vw, 2.7rem); }
+  .greeting-actions { display: flex; flex-wrap: wrap; align-items: center; }
+  .toolbar :is(select, .archive-toggle) { flex: 1 1 auto; min-height: 44px; }
+  .toolbar select { max-width: 100%; }
+  input, textarea, select { font-size: 16px; }
+  input:not([type="checkbox"], [type="radio"]), select { min-height: 44px; }
+  dialog { max-height: calc(100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overscroll-behavior: contain; }
+  .auth-shell {
+    padding-block: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-bottom));
+    padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+  }
+  .actions { flex-wrap: wrap; }
+  .task-check, .project-unassign { width: 44px; height: 44px; }
+  .task-name { min-height: 44px; }
+  .task-labels :is(.note-indicator, .text-button) { min-height: 36px; }
+  .project-assigned-info { overflow-wrap: anywhere; }
+}
+
+@media (max-width: 540px) {
+  @container (max-width: 21rem) {
+    .category-header { flex-wrap: wrap; }
+    .category-title { flex-basis: 100%; }
+    .category-actions { margin-inline-start: auto; }
+    .category-actions .icon-btn, .category-drag-handle { width: 44px; height: 44px; }
+    .category-header .emoji-sticker { width: 34px; height: 32px; }
+    .task-row .drag-handle { width: 36px; height: 44px; }
+  }
+}
