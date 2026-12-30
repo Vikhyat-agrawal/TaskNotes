@@ -57,7 +57,14 @@ test('project joining, roles, task assignment, notes and progress', { skip: !pro
     await http.patch(taskPath).set(teammate).send({ status: 'completed' }).expect(409);
     await http.post(taskPath + '/submit').set(owner).expect(403);
     await http.patch(taskPath + '/review').set(owner).send({ approved: true }).expect(409);
+    const beforeSubmit = await http.get(path).set(owner).expect(200);
+    const syncPath = path + '?version=' + beforeSubmit.body.version;
+    await http.get(syncPath).set(owner).expect(204);
+    await http.get(syncPath).set(third).expect(404);
     const pending = await http.post(taskPath + '/submit').set(teammate).expect(200);
+    const received = await http.get(syncPath).set(owner).expect(200);
+    assert.ok(received.body.tasks[0].submittedAt);
+    assert.notEqual(received.body.version, beforeSubmit.body.version);
     assert.ok(pending.body.tasks[0].submittedAt);
     assert.equal(pending.body.stats.progress, 0);
     assert.equal(pending.body.members.find(item => item._id === member._id).stats.progress, 0);

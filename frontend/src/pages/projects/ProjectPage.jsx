@@ -10,7 +10,7 @@ import Header from '../../components/layout/Header';
 import { Button, ConfirmDialog, Empty, Modal, Result } from '../../components/common/ui';
 import CategoryCard from '../../components/category/CategoryCard';
 import CategoryForm from '../../components/category/CategoryForm';
-import { write, message } from '../../services/api';
+import { get, write, message } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { invalidateProjectPreloads, loadProjectList, prepareProjectLink, readProject } from '../../services/projectResources';
 import { orderTasks } from '../../utils/notebook';
@@ -136,6 +136,7 @@ export default function ProjectPage({ connecting = false }) {
   const [assignment, setAssignment] = useState(null);
   const [profileId, setProfileId] = useState(null);
   const queue = useRef(Promise.resolve());
+  const pendingWrites = useRef(0);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 7 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
@@ -148,7 +149,43 @@ export default function ProjectPage({ connecting = false }) {
     return () => { current = false; };
   }, [path, revision, user.id]);
 
+  const version = resource.data?._id === projectId ? resource.data.version : undefined;
+  useEffect(() => {
+    if (version === undefined || dragging) return;
+    let active = true;
+    let checking = false;
+
+    async function sync() {
+      if (!active || checking || pendingWrites.current || document.hidden) return;
+      checking = true;
+      const writes = queue.current;
+      try {
+        const data = await get(path, { version });
+        if (active && writes === queue.current && data?._id === projectId) {
+          invalidateProjectPreloads();
+          setResource({ data });
+        }
+      } catch (error) {
+        if (active && writes === queue.current && [403, 404].includes(error.response?.status)) {
+          invalidateProjectPreloads();
+          setResource({ error: message(error) });
+        }
+      } finally {
+        checking = false;
+      }
+    }
+
+    const timer = window.setInterval(sync, 4000);
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', sync);
+    };
+  }, [path, projectId, version, dragging]);
+
   function save(method, endpoint, body, compact = false) {
+    pendingWrites.current++;
     const operation = queue.current.then(async () => {
       const data = await write(method, path + endpoint + (compact ? '?compact=1' : ''), body);
       invalidateProjectPreloads();
@@ -162,8 +199,9 @@ export default function ProjectPage({ connecting = false }) {
         setResource({ data });
       }
     });
-    queue.current = operation.catch(() => {});
-    return operation;
+    const tracked = operation.finally(() => { pendingWrites.current--; });
+    queue.current = tracked.catch(() => {});
+    return tracked;
   }
 
   async function assign(id, assignedTo) {

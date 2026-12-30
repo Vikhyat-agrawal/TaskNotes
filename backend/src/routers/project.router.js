@@ -65,7 +65,7 @@ async function workspace(project, req, profiles) {
   const tasks = project.tasks.map(taskView);
   const progress = memberProgress(project);
   return {
-    ...summary(project), categories: project.categories, tasks, role: membership.role, myMemberId: String(membership._id),
+    ...summary(project), version: project.__v ?? 0, categories: project.categories, tasks, role: membership.role, myMemberId: String(membership._id),
     isOwner: String(project.ownerId) === req.user.id,
     ...(membership.role === 'admin' && { code: project.code }),
     members: project.members.map(member => {
@@ -138,8 +138,14 @@ router.post('/join', rateLimit({ windowMs: 60_000, limit: 20 }), validate(join),
 });
 router.get('/:projectId', async (req, res) => {
   const projectId = new mongoose.Types.ObjectId(schema.id.parse(req.params.projectId));
+  const scope = { _id: projectId, ...projectScope(req) };
+  const knownVersion = req.query.version;
+  if (typeof knownVersion === 'string' && /^\d+$/.test(knownVersion)) {
+    const current = requireFound(await Project.findOne(scope).select('__v').lean());
+    if (String(current.__v ?? 0) === knownVersion) return res.status(204).end();
+  }
   const [record] = await Project.aggregate([
-    { $match: { _id: projectId, ...projectScope(req) } },
+    { $match: scope },
     { $set: { tasks: { $map: { input: '$tasks', as: 'task', in: {
       $mergeObjects: ['$$task', { noteCount: { $size: { $ifNull: ['$$task.notes', []] } } }]
     } } } } },
