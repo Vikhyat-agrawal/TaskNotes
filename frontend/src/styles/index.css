@@ -478,3 +478,40 @@ dialog > header { display: flex; align-items: center; justify-content: space-bet
 
 .category-card-heading { min-width: 0; flex: 1; }
 .category-card-heading p { font-size: .88rem; overflow-wrap: anywhere; }
+
+.notification-bell { position: relative; }
+.notification-bell span {
+  position: absolute; top: 2px; inset-inline-end: 1px; display: grid; place-items: center;
+  min-width: 17px; min-height: 17px; padding-inline: 3px; border-radius: 999px;
+  background: var(--pink); color: var(--text); font-size: .7rem; font-weight: 700;
+}
+dialog.notification-dialog { width: min(28rem, calc(100% - 1.5rem)); padding: 0 1rem 1rem; }
+.notification-dialog > header {
+  position: sticky; top: 0; z-index: 1; padding-block: .75rem .6rem; margin-bottom: .7rem;
+  background: inherit; border-bottom: 1px solid var(--line);
+}
+.notification-list { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
+.notification-list li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .6rem;
+  padding: .75rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+}
+.notification-list li[data-unread="true"] {
+  border-inline-start: 3px solid #bb84bf;
+  background: color-mix(in srgb, #bb84bf 10%, var(--surface));
+}
+.notification-list .notification-link { display: grid; gap: .23rem; min-width: 0; overflow-wrap: anywhere; text-decoration: none; }
+.notification-link:hover .notification-title { text-decoration: underline; }
+.notification-title { font-weight: 700; font-size: 1.05rem; }
+.notification-context, .notification-time { color: var(--muted); font-size: .88rem; }
+.notification-time { font-size: .78rem; }
+.notification-read { min-height: 44px; font-size: .85rem; }
+@media (max-width: 400px) {
+  .notification-list li { grid-template-columns: minmax(0, 1fr); }
+  .notification-read { justify-self: start; }
+}
+
+@media (max-width: 360px) {
+  .masthead .brand { font-size: 1.15rem; }
+  .masthead .brand-icon { width: 32px; }
+  .account-bar { gap: 0; }
+}

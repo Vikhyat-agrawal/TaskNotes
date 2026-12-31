@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Inbox, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { message } from '../../services/api';
@@ -17,14 +17,15 @@ export function Button({ children, variant = 'primary', type = 'button', ...prop
 export function Field({ label, error, children }) {
   return <label className="field"><span>{label}</span>{children}{error && <small role="alert">{error}</small>}</label>;
 }
-export function Modal({ title, onClose, children }) {
+export function Modal({ title, onClose, children, className }) {
+  const titleId = useId();
   const ref = useRef(null);
   useEffect(() => {
     const dialog = ref.current;
     dialog.showModal();
     return () => dialog.close();
   }, []);
-  return <dialog ref={ref} onCancel={event => { event.preventDefault(); onClose(); }}><header><h2 title={title}>{title}</h2><button className="icon-btn" aria-label="Close" onClick={onClose}><X size={20}/></button></header>{children}</dialog>;
+  return <dialog ref={ref} className={className} aria-labelledby={titleId} onCancel={event => { event.preventDefault(); onClose(); }}><header><h2 id={titleId} title={title}>{title}</h2><button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><X size={20}/></button></header>{children}</dialog>;
 }
 export function ConfirmDialog({ title, description, onClose, onConfirm }) {
   const [busy, setBusy] = useState(false);

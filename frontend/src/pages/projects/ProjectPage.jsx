@@ -192,6 +192,7 @@ export default function ProjectPage({ connecting = false }) {
       if (compact) {
         setResource(previous => ({ data: {
           ...previous.data, stats: data.stats,
+          version: data.version === previous.data.version + 1 ? data.version : previous.data.version,
           tasks: previous.data.tasks.map(task => task._id === data.task._id ? data.task : task),
           members: previous.data.members.map(member => ({ ...member, stats: data.memberStats[member._id] ?? member.stats }))
         } }));

@@ -49,6 +49,17 @@ test('project joining, roles, task assignment, notes and progress', { skip: !pro
     await http.patch(taskPath + '/assignment').set(owner).send({ assignedTo: other.body.members[0]._id }).expect(400);
     await http.post(path + '/tasks').set(owner).send({ title: 'Foreign category', categoryId: other.body.categories[0]._id }).expect(404);
     await http.patch(taskPath + '/assignment').set(owner).send({ assignedTo: member._id }).expect(200);
+    const notifications = root + '/notifications';
+    await http.patch(taskPath + '/assignment').set(owner).send({ assignedTo: member._id }).expect(200);
+    const alert = await http.get(notifications).set(teammate).expect(200);
+    assert.equal(alert.body.length, 1);
+    assert.equal(alert.body[0].taskId, task._id);
+    assert.equal(alert.body[0].title, 'Build UI');
+    const readPath = path + '/notifications/' + alert.body[0]._id + '/read';
+    await http.patch(readPath).set(owner).expect(404);
+    await http.patch(readPath).set(teammate).expect(200);
+    const read = await http.get(notifications).set(teammate).expect(200);
+    assert.ok(read.body[0].readAt);
     const inbox = '/api/v1/notebook/assignments';
     const assigned = await http.get(inbox).set(teammate).expect(200);
     assert.equal(assigned.body[0].name, 'Demo project');

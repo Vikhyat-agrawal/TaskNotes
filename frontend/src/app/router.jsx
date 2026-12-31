@@ -23,7 +23,7 @@ function Protected({ Workspace = Home, ...props }) {
     if (Workspace === ProjectPage) warmProject('/projects/' + projectId, accountId);
   }, [Workspace, accountId, projectId]);
   if (loading) return <main className="auth-shell" role="status">Opening your notebook…</main>;
-  return user ? <Suspense fallback={<main className="auth-shell" role="status">Opening workspace.</main>}><Workspace key={user.id} {...props}/></Suspense> : <Navigate to="/login" replace/>;
+  return user ? <Suspense fallback={<main className="auth-shell" role="status">Opening workspace.</main>}><Workspace key={projectId ? user.id + ':' + projectId : user.id} {...props}/></Suspense> : <Navigate to="/login" replace/>;
 }
 
 export default function AppRouter() {

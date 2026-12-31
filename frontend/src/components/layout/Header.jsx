@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { message } from '../../services/api';
 import { Button, Field, Modal } from '../common/ui';
 import ThemeToggle from '../common/ThemeToggle';
+import ProjectNotifications from '../projects/ProjectNotifications';
 import InstallButton from '../common/InstallButton';
 import { loadProjectList, prepareProjectLink } from '../../services/projectResources';
 
@@ -65,6 +66,7 @@ export default function Header({ onAdd, canAdd, workspace = 'notebook' }) {
             onFocus={() => workspace !== 'projects' && prepareProjectLink('/projects', user.id, loadProjectList)}><FolderKanban size={20} aria-hidden="true"/> Project Manager</NavLink>
         </nav>
         <div className="account-bar">
+          <ProjectNotifications/>
           <ThemeToggle/>
           <button className="profile-button" type="button" onClick={() => setProfile(true)} aria-label="Your profile">
             {user.avatar ? <img src={user.avatar} alt=""/> : <UserRound size={18}/>}<span title={user.name}>{user.name}</span>

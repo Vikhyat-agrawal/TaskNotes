@@ -55,7 +55,7 @@ function memberProgress(project) {
 
 function taskResult(project, req, task) {
   if (req.query.compact !== '1') return;
-  return { present: () => ({ task: taskView(task), stats: counts(project.tasks), memberStats: memberProgress(project) }) };
+  return { present: () => ({ task: taskView(task), version: project.__v ?? 0, stats: counts(project.tasks), memberStats: memberProgress(project) }) };
 }
 
 async function workspace(project, req, profiles) {
@@ -136,6 +136,51 @@ router.post('/join', rateLimit({ windowMs: 60_000, limit: 20 }), validate(join),
   ) ?? await Project.findOne({ ...filter, ...projectScope(req) }));
   res.json(await workspace(project, req));
 });
+router.get('/notifications', async (req, res) => {
+  const notifications = await Project.aggregate([
+    { $match: { ...projectScope(req), 'notifications.0': { $exists: true } } },
+    { $set: { ownMember: { $first: { $filter: {
+      input: '$members', as: 'member', cond: { $eq: ['$$member.userId', req.user._id] }
+    } } } } },
+    { $project: {
+      name: 1,
+      notifications: { $filter: { input: '$notifications', as: 'entry',
+        cond: { $eq: ['$$entry.memberId', { $toString: '$ownMember._id' }] } } }
+    } },
+    { $unwind: '$notifications' },
+    { $sort: { 'notifications.createdAt': -1, 'notifications._id': -1 } },
+    { $limit: 50 },
+    { $project: { _id: '$notifications._id', projectId: '$_id', projectName: '$name',
+      taskId: '$notifications.taskId', title: '$notifications.title',
+      createdAt: '$notifications.createdAt', readAt: '$notifications.readAt' } }
+  ]);
+  res.json(notifications);
+});
+
+router.patch('/:projectId/notifications/:notificationId/read', async (req, res) => {
+  const projectId = schema.id.parse(req.params.projectId);
+  const notificationId = schema.id.parse(req.params.notificationId);
+  const scope = { _id: projectId, ...projectScope(req) };
+  const project = requireFound(await Project.findOne({ ...scope, 'notifications._id': notificationId },
+    { members: { $elemMatch: { userId: req.user._id } }, notifications: { $elemMatch: { _id: notificationId } } }).lean());
+  const notification = project.notifications[0];
+  const memberId = String(project.members[0]._id);
+  if (notification.memberId !== memberId) throw new ApiError(404, 'Notification not found.');
+  if (notification.readAt) return res.json({ readAt: notification.readAt });
+  const criteria = { _id: notificationId, memberId };
+  const readAt = new Date();
+  const result = await Project.updateOne(
+    { ...scope, notifications: { $elemMatch: { ...criteria, readAt: null } } },
+    { $set: { 'notifications.$[entry].readAt': readAt }, $inc: { __v: 1 } },
+    { timestamps: false, arrayFilters: [{ 'entry._id': notificationId, 'entry.memberId': memberId, 'entry.readAt': null }] }
+  );
+  if (result.matchedCount) return res.json({ readAt });
+  const updated = requireFound(await Project.findOne(
+    { ...scope, notifications: { $elemMatch: criteria } }, { notifications: { $elemMatch: criteria } }
+  ).lean());
+  res.json({ readAt: updated.notifications[0].readAt });
+});
+
 router.get('/:projectId', async (req, res) => {
   const projectId = new mongoose.Types.ObjectId(schema.id.parse(req.params.projectId));
   const scope = { _id: projectId, ...projectScope(req) };
@@ -185,6 +230,7 @@ router.delete('/:projectId/members/:memberId', mutate('admin', (project, req) =>
     task.assignedTo = null;
     task.submittedAt = null;
   }
+  project.notifications = project.notifications.filter(notification => notification.memberId !== member.id);
   member.deleteOne();
 }));
 
@@ -245,7 +291,13 @@ router.patch('/:projectId/tasks/:taskId/assignment', validate(z.object({ assigne
   const id = req.input.body.assignedTo;
   if (id && !project.members.id(id)) throw new ApiError(400, 'Choose a member of this project.');
   const assignedTo = id ? project.members.id(id).id : null;
-  if (task.assignedTo !== assignedTo) task.submittedAt = null;
+  if (task.assignedTo !== assignedTo) {
+    task.submittedAt = null;
+    if (assignedTo) {
+      project.notifications.push({ memberId: assignedTo, taskId: task.id, title: task.title });
+      if (project.notifications.length > 200) project.notifications.splice(0, project.notifications.length - 200);
+    }
+  }
   task.assignedTo = assignedTo;
   return taskResult(project, req, task);
 }));

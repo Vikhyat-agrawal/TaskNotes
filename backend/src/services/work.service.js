@@ -213,15 +213,25 @@ export async function stats(userId, { from, to }) {
   const now = new Date();
   const start = from ? new Date(from) : new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const end = to ? new Date(to) : new Date(start.getTime() + 86400000);
-  const [counts, today, overdue, highPriority, categories] = await Promise.all([
-    Task.aggregate([{ $match: { userId } }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
-    Task.countDocuments({ userId, dueDate: { $gte: start, $lt: end } }),
-    Task.countDocuments({ userId, status: { $ne: 'completed' }, dueDate: { $lt: start } }),
-    Task.countDocuments({ userId, priority: 'high' }),
+  const [groups, categories] = await Promise.all([
+    Task.aggregate([
+      { $match: { userId } },
+      { $group: {
+        _id: '$status', count: { $sum: 1 },
+        today: { $sum: { $cond: [{ $and: [{ $gte: ['$dueDate', start] }, { $lt: ['$dueDate', end] }] }, 1, 0] } },
+        overdue: { $sum: { $cond: [{ $and: [
+          { $ne: ['$status', 'completed'] }, { $eq: [{ $type: '$dueDate' }, 'date'] }, { $lt: ['$dueDate', start] }
+        ] }, 1, 0] } },
+        highPriority: { $sum: { $cond: [{ $eq: ['$priority', 'high'] }, 1, 0] } }
+      } }
+    ]),
     listCategories(userId, { limit: 8 })
   ]);
-  const statuses = Object.fromEntries(counts.map(entry => [entry._id, entry.count]));
-  const total = counts.reduce((sum, entry) => sum + entry.count, 0);
+  const statuses = Object.fromEntries(groups.map(entry => [entry._id, entry.count]));
+  const { total, today, overdue, highPriority } = groups.reduce((sum, group) => ({
+    total: sum.total + group.count, today: sum.today + group.today,
+    overdue: sum.overdue + group.overdue, highPriority: sum.highPriority + group.highPriority
+  }), { total: 0, today: 0, overdue: 0, highPriority: 0 });
   const completed = statuses.completed || 0;
   return { total, completed, pending: total - completed, today, overdue, highPriority, statuses, categories: categories.items };
 }
