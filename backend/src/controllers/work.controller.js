@@ -1,4 +1,5 @@
 import * as service from '../services/work.service.js';
+export const assignedProjects = async (req, res) => res.json(await service.assignedProjects(req.user._id));
 export const notebook = async (req, res) => res.json(await service.notebook(req.user._id));
 export const listCategories = async (req, res) => res.json(await service.listCategories(req.user._id, req.input.query));
 export const createCategory = async (req, res) => res.status(201).json(await service.createCategory(req.user._id, req.input.body));

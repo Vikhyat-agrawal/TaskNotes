@@ -16,6 +16,7 @@ export default function TaskItem({ task, archived, canDrag, sorting, onChange, o
   const [confirm, setConfirm] = useState(false);
   const [saving, setSaving] = useState(false);
   const done = task.status === 'completed';
+  const submitAssignment = project?.onSubmitAssignment;
   const assigned = Boolean(project && task.assignedTo);
   const awaitingReview = Boolean(project && task.submittedAt);
   const canEdit = !project || project.canEdit;
@@ -27,7 +28,10 @@ export default function TaskItem({ task, archived, canDrag, sorting, onChange, o
   async function changeCompletion(completed) {
     setSaving(true);
     try {
-      if (completed) await onChange({ status: 'completed' });
+      if (submitAssignment) {
+        await submitAssignment(task._id);
+        toast.success('Task sent for approval');
+      } else if (completed) await onChange({ status: 'completed' });
       else await onRestore();
     } catch (error) { toast.error(message(error)); }
     finally { setSaving(false); }
@@ -43,13 +47,15 @@ export default function TaskItem({ task, archived, canDrag, sorting, onChange, o
   return <li ref={setNodeRef} style={style} className={'task-item' + (done ? ' task-done' : '') + (isDragging ? ' dragging' : '')}>
     <div className={'task-row' + (assigned ? ' project-assigned-row' : '')}>
       {canDrag && <button ref={setActivatorNodeRef} className="icon-btn drag-handle" disabled={sorting} {...attributes} {...listeners} aria-label={(project ? 'Move or assign ' : 'Reorder ') + task.title}><GripVertical size={18}/></button>}
-      {!assigned && <label className="task-check">
-        <input type="checkbox" aria-label={'Complete ' + task.title} checked={done} disabled={archived || saving || task.statusSaving || !canEdit}
+      {(!assigned || submitAssignment) && <label className="task-check">
+        <input type="checkbox" aria-label={(submitAssignment ? 'Submit for approval: ' : 'Complete ') + task.title}
+          checked={done || Boolean(submitAssignment && awaitingReview)}
+          disabled={archived || saving || task.statusSaving || (submitAssignment ? done || awaitingReview : !canEdit)}
           onChange={event => changeCompletion(event.target.checked)}/><span aria-hidden="true"><Check size={16} strokeWidth={3}/></span>
       </label>}
       <button className="task-name" type="button" aria-expanded={view !== null} aria-controls={'task-' + task._id} onClick={() => setView(current => current === 'actions' ? null : 'actions')}><span title={task.title}>{task.title}</span><ChevronDown size={15}/></button>
       <div className="task-labels">
-        {project && (project.memberNames[task.assignedTo] ? <span className="project-assignment-chip"><button type="button" className="text-button project-assignee"
+        {project && !submitAssignment && (project.memberNames[task.assignedTo] ? <span className="project-assignment-chip"><button type="button" className="text-button project-assignee"
           aria-label={'View ' + project.memberNames[task.assignedTo] + '’s project profile'}
           onClick={() => project.onMemberProfile(task.assignedTo)}>{project.memberNames[task.assignedTo]}</button>
           {project.canAdmin && <button type="button" className="icon-btn project-unassign" title="Unassign task"

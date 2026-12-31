@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import CategoryGrid from '../components/category/CategoryGrid';
 import Header from '../components/layout/Header';
+import NotebookAssignments from '../components/projects/NotebookAssignments';
 import CategoryCard from '../components/category/CategoryCard';
 import CategoryForm from '../components/category/CategoryForm';
 import { Empty, Result } from '../components/common/ui';
@@ -143,6 +144,7 @@ export default function Home() {
         renderCard={({ category, allTasks, visibleTasks }, dragHandle) => <CategoryCard category={category} allTasks={allTasks} visibleTasks={visibleTasks}
           history={archived} canDrag={unfiltered} actions={actions} dragHandle={dragHandle}/>}/>;
     }}</Result>
+    <NotebookAssignments query={query} filter={archived ? 'completed' : filter} today={today}/>
     {creating && <CategoryForm onClose={() => setCreating(false)} onSave={async fields => { await actions.saveCategory(null, fields); setArchived(false); setSearch(''); setFilter('pending'); }}/>}
   </main>;
 }

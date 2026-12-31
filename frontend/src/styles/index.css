@@ -472,3 +472,9 @@ dialog > header { display: flex; align-items: center; justify-content: space-bet
 .category-footer-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .5rem; margin-top: .4rem; }
 .category-footer-actions :is(.category-task-toggle, .add-task) { min-height: 44px; margin-top: 0; }
 .category-footer-actions .add-task { margin-inline-start: auto; }
+
+.notebook-assignments { margin-block: 1.5rem; }
+.notebook-assignments > h2 { margin-bottom: .75rem; }
+
+.category-card-heading { min-width: 0; flex: 1; }
+.category-card-heading p { font-size: .88rem; overflow-wrap: anywhere; }

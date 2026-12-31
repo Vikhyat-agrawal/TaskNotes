@@ -10,7 +10,7 @@ import TaskList from '../task/TaskList';
 
 const taskPreviewLimit = 3;
 
-export default function CategoryCard({ category, allTasks, visibleTasks, history, canDrag, actions, dragHandle, project }) {
+export default function CategoryCard({ category, allTasks, visibleTasks, history, canDrag, actions, dragHandle, project, projectTitle }) {
   const canEdit = !project || project.canEdit;
   const canAdmin = !project || project.canAdmin;
   const [expanded, setExpanded] = useState(false);
@@ -24,7 +24,7 @@ export default function CategoryCard({ category, allTasks, visibleTasks, history
   const hasPendingChanges = allTasks.some(task => task.pendingSave || task.statusSaving);
   const remaining = allTasks.length - completed;
   const complete = allTasks.length > 0 && remaining === 0;
-  const canToggleTasks = !project && visibleTasks.length > taskPreviewLimit;
+  const canToggleTasks = (!project || projectTitle) && visibleTasks.length > taskPreviewLimit;
   const preview = canToggleTasks && !expanded ? visibleTasks.slice(0, taskPreviewLimit) : visibleTasks;
   const shownTasks = localOrder && canDrag && localOrder.length === preview.length
     ? [...preview].sort((a, b) => localOrder.indexOf(a._id) - localOrder.indexOf(b._id)) : preview;
@@ -41,7 +41,8 @@ export default function CategoryCard({ category, allTasks, visibleTasks, history
   }
   return <section className="category-sheet" style={{ '--category-color': category.color || '#FFB7C5' }} aria-labelledby={'category-' + category._id}>
     <div className="category-header">
-      <div className="category-title">{dragHandle}<span className="emoji-sticker" aria-hidden="true">{icons[category.icon] || icons.folder}</span><h2 id={'category-' + category._id} title={category.name}>{category.name}</h2></div>
+      <div className="category-title">{dragHandle}<span className="emoji-sticker" aria-hidden="true">{icons[category.icon] || icons.folder}</span><div className="category-card-heading"><h2 id={'category-' + category._id} title={projectTitle ?? category.name}>{projectTitle ?? category.name}</h2>
+        {projectTitle && <p className="muted">{category.name}</p>}</div></div>
       {category.archived ? canAdmin && <div className="category-actions">
         <Button variant="secondary" disabled={moving} onClick={toggleArchive}><RotateCcw size={16}/> Restore</Button>
         <button className="icon-btn" type="button" aria-label={'Delete ' + category.name} disabled={moving} onClick={() => setConfirm(true)}><Trash2 size={17}/></button>
@@ -81,7 +82,7 @@ export default function CategoryCard({ category, allTasks, visibleTasks, history
         }}/></div>
       : <p className="category-empty">{allTasks.length ? (complete ? 'All tasks are complete.' : 'No tasks match this view.') : 'No tasks yet.'}</p>}
       {(canToggleTasks || showAddTask) &&
-        <div className={project ? undefined : 'category-footer-actions'}>
+        <div className={project && !projectTitle ? undefined : 'category-footer-actions'}>
           {canToggleTasks && <button className="text-button category-task-toggle" type="button"
             aria-expanded={expanded} aria-controls={taskListId} disabled={sorting}
             onClick={() => setExpanded(value => !value)}>

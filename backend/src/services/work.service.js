@@ -1,3 +1,4 @@
+import { Project } from '../models/project.js';
 import { Category, Task, Note, User } from '../models/index.js';
 import { ApiError, pageInfo, requireFound, textMatch } from '../utils/http.js';
 
@@ -19,6 +20,38 @@ export async function notebook(userId) {
   const counts = new Map(notes.map(note => [String(note._id), note.count]));
   return { categories, tasks: tasks.map(task => ({ ...task, noteCount: counts.get(String(task._id)) ?? 0 })) };
 }
+export async function assignedProjects(userId) {
+  const projects = await Project.aggregate([
+    { $match: { 'members.userId': userId } },
+    { $sort: { name: 1, _id: 1 } },
+    { $set: { ownMember: { $first: { $filter: {
+      input: '$members', as: 'member', cond: { $eq: ['$$member.userId', userId] }
+    } } } } },
+    { $project: {
+      name: 1, 'categories._id': 1, 'categories.name': 1, 'categories.color': 1, 'categories.icon': 1, 'categories.taskOrder': 1,
+      tasks: { $map: {
+        input: { $filter: { input: '$tasks', as: 'task', cond: { $eq: ['$$task.assignedTo', { $toString: '$ownMember._id' }] } } },
+        as: 'task',
+        in: { _id: '$$task._id', categoryId: '$$task.categoryId', title: '$$task.title',
+          status: '$$task.status', priority: '$$task.priority', submittedAt: '$$task.submittedAt',
+          dueDate: '$$task.dueDate', position: '$$task.position', description: '$$task.description',
+          noteCount: { $size: { $ifNull: ['$$task.notes', []] } } }
+      } }
+    } },
+    { $match: { 'tasks.0': { $exists: true } } }
+  ]);
+  return projects.map(project => {
+    const categories = new Map();
+    for (const task of project.tasks) {
+      if (!categories.has(task.categoryId)) categories.set(task.categoryId, []);
+      categories.get(task.categoryId).push(task);
+    }
+    return { _id: project._id, name: project.name, categories: project.categories
+      .filter(category => categories.has(String(category._id)))
+      .map(category => ({ ...category, tasks: categories.get(String(category._id)) })) };
+  });
+}
+
 export async function listCategories(userId, query) {
   const filter = query.completed ? { userId, archived: true, completedAt: { $exists: true } } : { userId, archived: false };
   if (query.q) filter.name = textMatch(query.q);

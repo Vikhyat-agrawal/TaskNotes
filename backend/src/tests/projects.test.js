@@ -49,6 +49,15 @@ test('project joining, roles, task assignment, notes and progress', { skip: !pro
     await http.patch(taskPath + '/assignment').set(owner).send({ assignedTo: other.body.members[0]._id }).expect(400);
     await http.post(path + '/tasks').set(owner).send({ title: 'Foreign category', categoryId: other.body.categories[0]._id }).expect(404);
     await http.patch(taskPath + '/assignment').set(owner).send({ assignedTo: member._id }).expect(200);
+    const inbox = '/api/v1/notebook/assignments';
+    const assigned = await http.get(inbox).set(teammate).expect(200);
+    assert.equal(assigned.body[0].name, 'Demo project');
+    assert.equal(assigned.body[0].categories[0].name, 'Tasks');
+    assert.equal(assigned.body[0].categories[0].tasks[0]._id, task._id);
+    for (const account of [owner, third]) {
+      const otherInbox = await http.get(inbox).set(account).expect(200);
+      assert.deepEqual(otherInbox.body, []);
+    }
     const note = await http.post(taskPath + '/notes').set(teammate).send({ content: 'First\nSecond' }).expect(201);
     const notePath = taskPath + '/notes/' + note.body._id;
     await http.patch(notePath).set(teammate).send({ title: 'Design note' }).expect(200);
