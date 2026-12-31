@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { message } from '../../services/api';
 import { icons } from '../../utils/notebook';
@@ -8,9 +8,12 @@ import CategoryForm from './CategoryForm';
 import TaskForm from '../task/TaskForm';
 import TaskList from '../task/TaskList';
 
+const taskPreviewLimit = 3;
+
 export default function CategoryCard({ category, allTasks, visibleTasks, history, canDrag, actions, dragHandle, project }) {
   const canEdit = !project || project.canEdit;
   const canAdmin = !project || project.canAdmin;
+  const [expanded, setExpanded] = useState(false);
   const [adding, setAdding] = useState(null);
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -21,8 +24,12 @@ export default function CategoryCard({ category, allTasks, visibleTasks, history
   const hasPendingChanges = allTasks.some(task => task.pendingSave || task.statusSaving);
   const remaining = allTasks.length - completed;
   const complete = allTasks.length > 0 && remaining === 0;
-  const shownTasks = localOrder && canDrag && localOrder.length === visibleTasks.length
-    ? [...visibleTasks].sort((a, b) => localOrder.indexOf(a._id) - localOrder.indexOf(b._id)) : visibleTasks;
+  const canToggleTasks = !project && visibleTasks.length > taskPreviewLimit;
+  const preview = canToggleTasks && !expanded ? visibleTasks.slice(0, taskPreviewLimit) : visibleTasks;
+  const shownTasks = localOrder && canDrag && localOrder.length === preview.length
+    ? [...preview].sort((a, b) => localOrder.indexOf(a._id) - localOrder.indexOf(b._id)) : preview;
+  const showAddTask = canEdit && !history && !category.archived && !adding;
+  const taskListId = 'category-tasks-' + category._id;
   const taskForm = adding && canEdit && !history && !category.archived
     ? <TaskForm onClose={() => setAdding(null)} onSave={fields => actions.addTask(category._id, fields)}/>
     : null;
@@ -51,7 +58,7 @@ export default function CategoryCard({ category, allTasks, visibleTasks, history
       {category.showProgress !== false
         ? <div className="category-progress"><progress value={completed} max={allTasks.length || 1} aria-label={category.name + ' completion'}/><span>{completed}/{allTasks.length} done</span></div>
         : <p className="category-progress" aria-live="polite">{remaining} {remaining === 1 ? 'task' : 'tasks'} left</p>}
-      {visibleTasks.length ? <TaskList tasks={shownTasks} project={project} archived={category.archived} canDrag={canDrag && !hasPendingChanges && !category.archived && (Boolean(project) || visibleTasks.length > 1)} sorting={sorting}
+      {visibleTasks.length ? <div id={taskListId}><TaskList tasks={shownTasks} project={project} archived={category.archived} canDrag={canDrag && !hasPendingChanges && !category.archived && (Boolean(project) || shownTasks.length > 1)} sorting={sorting}
         onChange={actions.updateTask} onDelete={actions.deleteTask} onNoteCountChange={actions.changeNoteCount}
         onRestore={async id => {
           if (category.archived) await actions.archive(category._id, false);
@@ -71,8 +78,17 @@ export default function CategoryCard({ category, allTasks, visibleTasks, history
           }
           catch (error) { toast.error(message(error)); }
           finally { setLocalOrder(null); setSorting(false); }
-        }}/> : <p className="category-empty">{allTasks.length ? (complete ? 'All tasks are complete.' : 'No tasks match this view.') : 'No tasks yet.'}</p>}
-      {canEdit && !history && !category.archived && !adding && <button className="text-button add-task" type="button" onClick={() => setAdding('footer')}><Plus size={18}/> Add task</button>}
+        }}/></div>
+      : <p className="category-empty">{allTasks.length ? (complete ? 'All tasks are complete.' : 'No tasks match this view.') : 'No tasks yet.'}</p>}
+      {(canToggleTasks || showAddTask) &&
+        <div className={project ? undefined : 'category-footer-actions'}>
+          {canToggleTasks && <button className="text-button category-task-toggle" type="button"
+            aria-expanded={expanded} aria-controls={taskListId} disabled={sorting}
+            onClick={() => setExpanded(value => !value)}>
+            <ChevronDown size={17} aria-hidden="true"/> {expanded ? 'Show fewer tasks' : 'Show all ' + visibleTasks.length + ' tasks'}
+          </button>}
+          {showAddTask && <button className="text-button add-task" type="button" onClick={() => setAdding('footer')}><Plus size={18}/> Add task</button>}
+        </div>}
       {adding === 'footer' && taskForm}
       {canAdmin && !history && complete && !category.archived && <div className="celebration" role="status">
         <p>🎉 Yay! You finished everything!</p><Button variant="secondary" disabled={moving || sorting || hasPendingChanges} onClick={toggleArchive}><Check size={20}/> Put away category</Button>

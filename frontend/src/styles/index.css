@@ -464,3 +464,11 @@ dialog > header { display: flex; align-items: center; justify-content: space-bet
     .task-row .drag-handle { width: 36px; height: 44px; }
   }
 }
+
+.category-task-toggle { min-height: 44px; margin-top: .4rem; color: var(--muted); }
+.category-task-toggle svg { transition: transform .16s; }
+.category-task-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+.category-footer-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .5rem; margin-top: .4rem; }
+.category-footer-actions :is(.category-task-toggle, .add-task) { min-height: 44px; margin-top: 0; }
+.category-footer-actions .add-task { margin-inline-start: auto; }
