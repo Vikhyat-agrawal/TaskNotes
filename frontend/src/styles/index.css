@@ -51,7 +51,7 @@ textarea { resize: vertical; }
 .text-button { border-radius: 8px; padding: .37rem .55rem; }
 .notebook { max-width: 83rem; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 2rem) 4rem; }
 .masthead { border-bottom: 2px dashed #ebd9c6; }
-.masthead-inner { min-height: 74px; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.masthead-inner { min-height: 74px; display: flex; align-items: center; justify-content: space-between; gap: .6rem 1rem; }
 .brand { display: inline-flex; align-items: center; gap: .55rem; font-size: 1.55rem; font-weight: 700; text-decoration: none; }
 .brand-icon { display: inline-grid; place-items: center; background: var(--pink); width: 41px; height: 38px; border: 1.5px solid var(--ink); border-radius: 12px 12px 12px 8px; transform: rotate(-7deg); box-shadow: 0 2px 0 var(--ink); }
 .brand-star { color: #a4547a; font-size: .84rem; align-self: start; }
@@ -299,8 +299,9 @@ dialog > header { display: flex; align-items: center; justify-content: space-bet
 [data-theme="dark"] .category-insertion-marker span { background: var(--accent); color: var(--canvas); }
 
 .workspace-switcher, .feature-switcher, .project-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
-.project-switch, .feature-switcher a { display: inline-flex; align-items: center; gap: .35rem; border-radius: 10px; padding: .4rem .6rem; font-weight: 700; text-decoration: none; }
-.project-switch[aria-current="page"], .feature-switcher a[aria-current="page"] { color: var(--text); background: var(--pink); }
+.workspace-link, .feature-switcher a { display: inline-flex; align-items: center; gap: .35rem; border-radius: 10px; padding: .4rem .6rem; font-weight: 700; text-decoration: none; }
+.workspace-link:hover { background: color-mix(in srgb, var(--pink) 45%, var(--surface)); }
+.workspace-link[aria-current="page"], .feature-switcher a[aria-current="page"] { color: var(--text); background: var(--pink); }
 .project-heading, .project-navbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .8rem; margin: 1.4rem 0 1rem; }
 .project-heading h1, .project-navbar h1 { font-size: clamp(1.8rem, 5vw, 3rem); }
 .project-heading h1, .project-team h2, .project-card > p { display: flex; align-items: center; gap: .45rem; }
@@ -334,7 +335,7 @@ dialog > header { display: flex; align-items: center; justify-content: space-bet
   .project-team { position: static; max-height: none; overflow: visible; }
   .project-team-assigning { position: fixed; right: .5rem; bottom: .5rem; top: auto; width: min(22rem, calc(100vw - 1rem)); max-height: 50dvh; overflow: auto; }
   .workspace-switcher { gap: .25rem; }
-  .project-switch { padding: .3rem; }
+  .workspace-link { padding: .3rem; }
 }
 
 .project-profile { display: grid; gap: .8rem; }
@@ -425,11 +426,11 @@ dialog > header { display: flex; align-items: center; justify-content: space-bet
     row-gap: .15rem;
     padding-bottom: .4rem;
   }
-  .workspace-switcher { display: contents; }
-  .masthead .brand { grid-area: brand; min-height: 48px; font-size: 1.35rem; gap: .4rem; }
+  .workspace-switcher { grid-area: workspace; padding-bottom: .1rem; }
+  .masthead .brand { grid-area: brand; min-height: 48px; min-width: 0; font-size: 1.25rem; line-height: 1.1; gap: .4rem; }
   .masthead .brand-icon { flex: 0 0 auto; width: 36px; height: 34px; }
   .account-bar { grid-area: account; }
-  .project-switch { grid-area: workspace; min-height: 44px; justify-self: start; padding-inline: .55rem; }
+  .workspace-link { min-height: 44px; padding-inline: .55rem; }
   .account-bar :is(.icon-btn, .profile-button), .password-toggle, dialog > header .icon-btn {
     width: 44px;
     height: 44px;

@@ -58,9 +58,10 @@ export default function Header({ onAdd, canAdd, workspace = 'notebook' }) {
   return <>
     <header className="masthead">
       <div className="masthead-inner">
+        <span className="brand"><span className="brand-icon"><BookOpen size={23} aria-hidden="true"/></span><span>Personalise Manager</span></span>
         <nav className="workspace-switcher" aria-label="Workspaces">
-          <NavLink className="brand" to="/" end><span className="brand-icon"><BookOpen size={23}/></span>TaskNote</NavLink>
-          <NavLink className="project-switch" to="/projects"
+          <NavLink className="workspace-link" to="/" end><BookOpen size={18} aria-hidden="true"/> TaskNote</NavLink>
+          <NavLink className="workspace-link" to="/projects"
             onPointerEnter={() => workspace !== 'projects' && prepareProjectLink('/projects', user.id, loadProjectList)}
             onPointerDown={() => workspace !== 'projects' && prepareProjectLink('/projects', user.id, loadProjectList)}
             onFocus={() => workspace !== 'projects' && prepareProjectLink('/projects', user.id, loadProjectList)}><FolderKanban size={20} aria-hidden="true"/> Project Manager</NavLink>
