@@ -58,6 +58,11 @@ function taskResult(project, req, task) {
   return { present: () => ({ task: taskView(task), version: project.__v ?? 0, stats: counts(project.tasks), memberStats: memberProgress(project) }) };
 }
 
+function notifyTask(project, task, memberId, kind) {
+  project.notifications.push({ memberId, taskId: task.id, title: task.title, kind });
+  if (project.notifications.length > 200) project.notifications.splice(0, project.notifications.length - 200);
+}
+
 async function workspace(project, req, profiles) {
   const membership = memberOf(project, req);
   const users = profiles ?? await User.find({ _id: { $in: project.members.map(member => member.userId) } }).select('name avatar').lean();
@@ -152,6 +157,7 @@ router.get('/notifications', async (req, res) => {
     { $limit: 50 },
     { $project: { _id: '$notifications._id', projectId: '$_id', projectName: '$name',
       taskId: '$notifications.taskId', title: '$notifications.title',
+      kind: { $ifNull: ['$notifications.kind', 'assigned'] },
       createdAt: '$notifications.createdAt', readAt: '$notifications.readAt' } }
   ]);
   res.json(notifications);
@@ -293,10 +299,7 @@ router.patch('/:projectId/tasks/:taskId/assignment', validate(z.object({ assigne
   const assignedTo = id ? project.members.id(id).id : null;
   if (task.assignedTo !== assignedTo) {
     task.submittedAt = null;
-    if (assignedTo) {
-      project.notifications.push({ memberId: assignedTo, taskId: task.id, title: task.title });
-      if (project.notifications.length > 200) project.notifications.splice(0, project.notifications.length - 200);
-    }
+    if (assignedTo) notifyTask(project, task, assignedTo, 'assigned');
   }
   task.assignedTo = assignedTo;
   return taskResult(project, req, task);
@@ -312,6 +315,7 @@ router.patch('/:projectId/tasks/:taskId/review', validate(z.object({ approved: z
   const task = taskIn(project, req.params.taskId);
   if (!task.assignedTo || !task.submittedAt) throw new ApiError(409, 'This task is not awaiting approval.');
   task.status = req.input.body.approved ? 'completed' : 'progress';
+  if (req.input.body.approved) notifyTask(project, task, task.assignedTo, 'approved');
   task.submittedAt = null;
   return taskResult(project, req, task);
 }));

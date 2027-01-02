@@ -516,3 +516,6 @@ dialog.notification-dialog { width: min(28rem, calc(100% - 1.5rem)); padding: 0 
   .masthead .brand-icon { width: 32px; }
   .account-bar { gap: 0; }
 }
+
+.notification-settings { display: grid; justify-items: start; gap: .4rem; margin-bottom: .75rem; }
+.notification-settings .button { white-space: normal; }

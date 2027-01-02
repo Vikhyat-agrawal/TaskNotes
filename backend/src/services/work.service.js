@@ -23,7 +23,6 @@ export async function notebook(userId) {
 export async function assignedProjects(userId) {
   const projects = await Project.aggregate([
     { $match: { 'members.userId': userId } },
-    { $sort: { name: 1, _id: 1 } },
     { $set: { ownMember: { $first: { $filter: {
       input: '$members', as: 'member', cond: { $eq: ['$$member.userId', userId] }
     } } } } },
@@ -38,7 +37,8 @@ export async function assignedProjects(userId) {
           noteCount: { $size: { $ifNull: ['$$task.notes', []] } } }
       } }
     } },
-    { $match: { 'tasks.0': { $exists: true } } }
+    { $match: { 'tasks.0': { $exists: true } } },
+    { $sort: { name: 1, _id: 1 } }
   ]);
   return projects.map(project => {
     const categories = new Map();
@@ -55,13 +55,23 @@ export async function assignedProjects(userId) {
 export async function listCategories(userId, query) {
   const filter = query.completed ? { userId, archived: true, completedAt: { $exists: true } } : { userId, archived: false };
   if (query.q) filter.name = textMatch(query.q);
-  const result = await paginate(Category, filter, query, { name: 1, _id: 1 });
-  const counts = await Task.aggregate([
-    { $match: { userId, categoryId: { $in: result.items.map(item => item._id) } } },
-    { $group: { _id: '$categoryId', taskCount: { $sum: 1 } } }
+  const { page, limit, skip } = pageInfo(query);
+  const [items, total] = await Promise.all([
+    Category.aggregate([
+      { $match: filter },
+      { $sort: { name: 1, _id: 1 } },
+      { $skip: skip },
+      { $limit: limit },
+      { $lookup: {
+        from: Task.collection.name, localField: '_id', foreignField: 'categoryId',
+        pipeline: [{ $match: { userId } }, { $count: 'count' }], as: 'counts'
+      } },
+      { $set: { taskCount: { $ifNull: [{ $first: '$counts.count' }, 0] } } },
+      { $unset: 'counts' }
+    ]),
+    Category.countDocuments(filter)
   ]);
-  const byId = new Map(counts.map(item => [String(item._id), item.taskCount]));
-  return { ...result, items: result.items.map(item => ({ ...item, taskCount: byId.get(String(item._id)) || 0 })) };
+  return { items, total, page, limit };
 }
 export async function getCategory(userId, id) {
   const category = requireFound(await Category.findOne({ _id: id, userId, archived: false }).lean());

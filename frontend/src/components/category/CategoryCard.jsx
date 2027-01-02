@@ -24,7 +24,7 @@ export default function CategoryCard({ category, allTasks, visibleTasks, history
   const hasPendingChanges = allTasks.some(task => task.pendingSave || task.statusSaving);
   const remaining = allTasks.length - completed;
   const complete = allTasks.length > 0 && remaining === 0;
-  const canToggleTasks = (!project || projectTitle) && visibleTasks.length > taskPreviewLimit;
+  const canToggleTasks = visibleTasks.length > taskPreviewLimit;
   const preview = canToggleTasks && !expanded ? visibleTasks.slice(0, taskPreviewLimit) : visibleTasks;
   const shownTasks = localOrder && canDrag && localOrder.length === preview.length
     ? [...preview].sort((a, b) => localOrder.indexOf(a._id) - localOrder.indexOf(b._id)) : preview;
@@ -82,7 +82,7 @@ export default function CategoryCard({ category, allTasks, visibleTasks, history
         }}/></div>
       : <p className="category-empty">{allTasks.length ? (complete ? 'All tasks are complete.' : 'No tasks match this view.') : 'No tasks yet.'}</p>}
       {(canToggleTasks || showAddTask) &&
-        <div className={project && !projectTitle ? undefined : 'category-footer-actions'}>
+        <div className="category-footer-actions">
           {canToggleTasks && <button className="text-button category-task-toggle" type="button"
             aria-expanded={expanded} aria-controls={taskListId} disabled={sorting}
             onClick={() => setExpanded(value => !value)}>

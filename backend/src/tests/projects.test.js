@@ -99,6 +99,10 @@ test('project joining, roles, task assignment, notes and progress', { skip: !pro
     await http.patch(taskPath + '/assignment').set(owner).send({ assignedTo: member._id }).expect(200);
     await http.post(taskPath + '/submit').set(teammate).expect(200);
     const { body: completed } = await http.patch(taskPath + '/review').set(owner).send({ approved: true }).expect(200);
+    const approvalAlerts = await http.get(notifications).set(teammate).expect(200);
+    assert.equal(approvalAlerts.body.filter(item => item.kind === 'approved' && item.taskId === task._id).length, 1);
+    const ownerAlerts = await http.get(notifications).set(owner).expect(200);
+    assert.deepEqual(ownerAlerts.body, []);
     assert.equal(completed.tasks[0].submittedAt, null);
     await http.patch(path + '/members/' + member._id).set(owner).send({ role: 'editor' }).expect(200);
     assert.equal(completed.stats.progress, 50);

@@ -20,6 +20,7 @@ const notification = new Schema({
   memberId: { type: String, required: true },
   taskId: { type: String, required: true },
   title: { type: String, required: true },
+  kind: { type: String, enum: ['assigned', 'approved'], default: 'assigned' },
   createdAt: { type: Date, default: Date.now },
   readAt: Date
 });
